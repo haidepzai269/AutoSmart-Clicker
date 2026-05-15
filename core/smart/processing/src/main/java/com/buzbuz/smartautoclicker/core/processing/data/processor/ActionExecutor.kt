@@ -26,9 +26,13 @@ import android.util.Log
 import com.buzbuz.smartautoclicker.core.base.workarounds.UnblockGestureScheduler
 import com.buzbuz.smartautoclicker.core.base.workarounds.buildUnblockGesture
 import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
-import com.buzbuz.smartautoclicker.core.common.actions.gesture.buildSingleStroke
+import com.buzbuz.smartautoclicker.core.base.extensions.nextIntInOffset
+import com.buzbuz.smartautoclicker.core.common.actions.gesture.bounce
+import com.buzbuz.smartautoclicker.core.common.actions.gesture.curve
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.line
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.moveTo
+import com.buzbuz.smartautoclicker.core.common.actions.gesture.zigzag
+import com.buzbuz.smartautoclicker.core.common.actions.gesture.ParallelGestureBatchBuilder
 import com.buzbuz.smartautoclicker.core.common.actions.model.ActionNotificationRequest
 import com.buzbuz.smartautoclicker.core.common.actions.text.findCounterReferences
 import com.buzbuz.smartautoclicker.core.common.actions.text.replaceCounterReferences
@@ -90,22 +94,52 @@ internal class ActionExecutor(
     }
 
     suspend fun executeActions(event: Event, results: ConditionsResults? = null) {
+        val gestureBatchBuilder = ParallelGestureBatchBuilder(random)
+
         event.actions.forEach { action ->
             when (action) {
-                is Click -> executeClick(event, action, results)
-                is Swipe -> executeSwipe(action)
-                is Pause -> executePause(action)
-                is Intent -> executeIntent(action)
-                is ToggleEvent -> executeToggleEvent(action)
-                is ChangeCounter -> executeChangeCounter(action)
-                is Notification -> executeNotification(event, action)
-                is SystemAction -> executeSystemAction(action)
-                is SetText -> executeSetText(action)
+                is Click -> enqueueClick(event, action, results, gestureBatchBuilder)
+                is Swipe -> enqueueSwipe(event, action, results, gestureBatchBuilder)
+                is Pause -> {
+                    flushGestureBatch(gestureBatchBuilder)
+                    executePause(action)
+                }
+                is Intent -> {
+                    flushGestureBatch(gestureBatchBuilder)
+                    executeIntent(action)
+                }
+                is ToggleEvent -> {
+                    flushGestureBatch(gestureBatchBuilder)
+                    executeToggleEvent(action)
+                }
+                is ChangeCounter -> {
+                    flushGestureBatch(gestureBatchBuilder)
+                    executeChangeCounter(action)
+                }
+                is Notification -> {
+                    flushGestureBatch(gestureBatchBuilder)
+                    executeNotification(event, action)
+                }
+                is SystemAction -> {
+                    flushGestureBatch(gestureBatchBuilder)
+                    executeSystemAction(action)
+                }
+                is SetText -> {
+                    flushGestureBatch(gestureBatchBuilder)
+                    executeSetText(action)
+                }
             }
         }
+
+        flushGestureBatch(gestureBatchBuilder)
     }
 
-    private suspend fun executeClick(event: Event, click: Click, results: ConditionsResults?) {
+    private suspend fun enqueueClick(
+        event: Event,
+        click: Click,
+        results: ConditionsResults?,
+        gestureBatchBuilder: ParallelGestureBatchBuilder,
+    ) {
         val clickPath = when (click.positionType) {
             Click.PositionType.USER_SELECTED -> {
                 click.position?.let { position ->
@@ -117,14 +151,8 @@ internal class ActionExecutor(
                 getOnConditionClickPath(event, click, results)
         } ?: return
 
-        val clickGesture = GestureDescription.Builder().buildSingleStroke(
-            path = clickPath,
-            durationMs = click.pressDuration!!,
-            random = random,
-        )
-
-        withContext(Dispatchers.Main) {
-            androidExecutor.dispatchGesture(clickGesture)
+        while (!gestureBatchBuilder.addGesture(click.trackIndex, clickPath, click.pressDuration!!)) {
+            flushGestureBatch(gestureBatchBuilder)
         }
     }
 
@@ -142,11 +170,22 @@ internal class ActionExecutor(
             return null
         }
 
+        val baseOffsetX = click.clickOffset?.x ?: 0
+        val baseOffsetY = click.clickOffset?.y ?: 0
+        val actualOffsetX = click.clickOffsetRandomRange?.x
+            ?.takeIf { range -> random != null && range > 0 }
+            ?.let { range -> random!!.nextIntInOffset(baseOffsetX, range) }
+            ?: baseOffsetX
+        val actualOffsetY = click.clickOffsetRandomRange?.y
+            ?.takeIf { range -> random != null && range > 0 }
+            ?.let { range -> random!!.nextIntInOffset(baseOffsetY, range) }
+            ?: baseOffsetY
+
         return Path().apply {
             moveTo(
                 position = Point(
-                    (result.position?.x ?: 0) + (click.clickOffset?.x ?: 0),
-                    (result.position?.y ?: 0) + (click.clickOffset?.y ?: 0),
+                    (result.position?.x ?: 0) + actualOffsetX,
+                    (result.position?.y ?: 0) + actualOffsetY,
                 ),
                 random = random,
             )
@@ -157,17 +196,53 @@ internal class ActionExecutor(
      * Execute the provided swipe.
      * @param swipe the swipe to be executed.
      */
-    private suspend fun executeSwipe(swipe: Swipe) {
-        val swipeGesture = GestureDescription.Builder().buildSingleStroke(
-            path =
-                if (swipe.from == null || swipe.to == null) return
-                else Path().apply { line(swipe.from, swipe.to, random) },
-            durationMs = swipe.swipeDuration!!,
-            random = random,
-        )
+    private suspend fun enqueueSwipe(
+        event: Event,
+        swipe: Swipe,
+        results: ConditionsResults?,
+        gestureBatchBuilder: ParallelGestureBatchBuilder,
+    ) {
+        if (swipe.from == null) return
+        val resolvedTo = when (swipe.toPositionType) {
+            Swipe.PositionType.USER_SELECTED -> swipe.to ?: return
+            Swipe.PositionType.ON_DETECTED_CONDITION -> getSwipeToFromCondition(event, swipe, results) ?: return
+        }
+
+        val swipePath = Path().apply {
+            when (swipe.swipeType) {
+                Swipe.SwipeType.LINEAR -> line(swipe.from, resolvedTo, random)
+                Swipe.SwipeType.CURVE  -> curve(swipe.from, resolvedTo, random)
+                Swipe.SwipeType.ZIGZAG -> zigzag(swipe.from, resolvedTo, random)
+                Swipe.SwipeType.BOUNCE -> bounce(swipe.from, resolvedTo, random)
+            }
+        }
+
+        while (!gestureBatchBuilder.addGesture(swipe.trackIndex, swipePath, swipe.swipeDuration!!)) {
+            flushGestureBatch(gestureBatchBuilder)
+        }
+    }
+
+    private fun getSwipeToFromCondition(event: Event, swipe: Swipe, results: ConditionsResults?): Point? {
+        if (event !is ImageEvent) return null
+
+        val result = when {
+            event.conditionOperator == OR -> results?.getFirstImageDetectedResult()
+            swipe.toConditionId != null -> results?.getImageConditionResult(swipe.toConditionId!!.databaseId)
+            else -> null
+        }
+
+        return result?.position
+    }
+
+    private suspend fun flushGestureBatch(gestureBatchBuilder: ParallelGestureBatchBuilder) {
+        val pendingGestureBatch = gestureBatchBuilder.build() ?: return
 
         withContext(Dispatchers.Main) {
-            androidExecutor.dispatchGesture(swipeGesture)
+            androidExecutor.dispatchGesture(pendingGestureBatch.gesture)
+        }
+
+        if (pendingGestureBatch.tailDelayMs > 0L) {
+            delay(pendingGestureBatch.tailDelayMs)
         }
     }
 

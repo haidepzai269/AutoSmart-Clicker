@@ -91,6 +91,10 @@ internal class EditionDefaultValues(private val scenarioRepository: IRepository)
 
     fun counterComparisonOperation(): TriggerCondition.OnCounterCountReached.ComparisonOperation =
         TriggerCondition.OnCounterCountReached.ComparisonOperation.EQUALS
+    fun motionSensorType(): TriggerCondition.OnMotionDetected.SensorType =
+        TriggerCondition.OnMotionDetected.SensorType.ACCELEROMETER
+    fun motionThreshold(): Float =
+        2f
 
     private fun isTutorialModeEnabled(): Boolean =
         scenarioRepository.isTutorialModeEnabled()

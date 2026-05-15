@@ -18,19 +18,36 @@ package com.buzbuz.smartautoclicker.feature.smart.config.ui.action.swipe
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import android.graphics.Point
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 
+import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
+import com.buzbuz.smartautoclicker.core.domain.ext.getConditionBitmap
+import com.buzbuz.smartautoclicker.core.domain.model.AND
+import com.buzbuz.smartautoclicker.core.domain.model.OR
 import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
+import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.ActionTrackDropdownItem
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiImageCondition
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.toUiImageCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.utils.getEventConfigPreferences
+import com.buzbuz.smartautoclicker.feature.smart.config.utils.getImageConditionBitmap
 import com.buzbuz.smartautoclicker.feature.smart.config.utils.putSwipeDurationConfig
 
 import dagger.hilt.android.qualifiers.ApplicationContext
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.Flow
@@ -45,7 +62,8 @@ import javax.inject.Inject
 
 @OptIn(FlowPreview::class)
 class SwipeViewModel @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
+    private val bitmapRepository: BitmapRepository,
     private val editionRepository: EditionRepository,
 ) : ViewModel() {
 
@@ -80,6 +98,71 @@ class SwipeViewModel @Inject constructor(
         .take(1)
     /** Tells if the swipe duration value is valid or not. */
     val swipeDurationError: Flow<Boolean> = configuredSwipe.map { (it.swipeDuration ?: -1) <= 0 }
+
+    val trackItem: Flow<ActionTrackDropdownItem> = configuredSwipe
+        .map { ActionTrackDropdownItem.fromTrackIndex(it.trackIndex) }
+
+    val swipeTypeItem: Flow<SwipeTypeDropdownItem> = configuredSwipe
+        .map { SwipeTypeDropdownItem.fromSwipeType(it.swipeType) }
+
+    val availableConditions: StateFlow<List<UiImageCondition>> =
+        editionRepository.editionState.editedEventImageConditionsState
+            .map { state ->
+                state.value?.filter { it.shouldBeDetected }?.map {
+                    it.toUiImageCondition(context = context, shortThreshold = true, inError = !it.isComplete())
+                } ?: emptyList()
+            }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val toPositionStateUi: Flow<SwipeToPositionUiState?> =
+        combine(editionRepository.editionState.editedEventState, configuredSwipe) { event, swipe ->
+            val evt = event.value ?: return@combine null
+            when {
+                evt is TriggerEvent ->
+                    SwipeToPositionUiState(
+                        positionType = Swipe.PositionType.USER_SELECTED,
+                        isTypeFieldVisible = false,
+                        isSelectorVisible = false,
+                        isSelectorEnabled = false,
+                        selectorTitle = "",
+                        selectorDescription = null,
+                    )
+                evt is ImageEvent && swipe.toPositionType == Swipe.PositionType.USER_SELECTED ->
+                    SwipeToPositionUiState(
+                        positionType = Swipe.PositionType.USER_SELECTED,
+                        isTypeFieldVisible = true,
+                        isSelectorVisible = false,
+                        isSelectorEnabled = false,
+                        selectorTitle = "",
+                        selectorDescription = null,
+                    )
+                evt is ImageEvent && swipe.toPositionType == Swipe.PositionType.ON_DETECTED_CONDITION && evt.conditionOperator == OR ->
+                    SwipeToPositionUiState(
+                        positionType = Swipe.PositionType.ON_DETECTED_CONDITION,
+                        isTypeFieldVisible = true,
+                        isSelectorVisible = true,
+                        isSelectorEnabled = false,
+                        selectorTitle = context.getString(R.string.field_swipe_to_condition_title_or),
+                        selectorDescription = context.getString(R.string.field_swipe_to_condition_desc_or),
+                    )
+                evt is ImageEvent && swipe.toPositionType == Swipe.PositionType.ON_DETECTED_CONDITION && evt.conditionOperator == AND -> {
+                    val condition = evt.conditions.find { it.id == swipe.toConditionId }
+                    val bitmap = condition?.let { bitmapRepository.getConditionBitmap(it) }
+                    SwipeToPositionUiState(
+                        positionType = Swipe.PositionType.ON_DETECTED_CONDITION,
+                        isTypeFieldVisible = true,
+                        isSelectorVisible = true,
+                        isSelectorEnabled = availableConditions.value.isNotEmpty(),
+                        selectorTitle = context.getString(R.string.field_swipe_to_condition_title_and),
+                        selectorDescription = if (condition == null)
+                            context.getString(R.string.field_swipe_to_condition_desc_not_found)
+                        else context.getString(R.string.field_swipe_to_condition_desc, condition.name),
+                        selectorBitmap = bitmap,
+                    )
+                }
+                else -> null
+            }
+        }.flowOn(Dispatchers.IO).distinctUntilChanged()
 
     /** The start and end positions of the swipe. */
     val positions: Flow<Pair<Point, Point>?> = configuredSwipe
@@ -131,9 +214,46 @@ class SwipeViewModel @Inject constructor(
         }
     }
 
+    fun setTrack(trackItem: ActionTrackDropdownItem) {
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
+            editionRepository.updateEditedAction(swipe.copy(trackIndex = trackItem.trackIndex))
+        }
+    }
+
+    fun setSwipeType(item: SwipeTypeDropdownItem) {
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
+            editionRepository.updateEditedAction(swipe.copy(swipeType = item.swipeType))
+        }
+    }
+
+    fun setToPositionType(type: Swipe.PositionType) {
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
+            editionRepository.updateEditedAction(swipe.copy(toPositionType = type))
+        }
+    }
+
+    fun setConditionToSwipeTo(condition: ImageCondition) {
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
+            editionRepository.updateEditedAction(swipe.copy(toConditionId = condition.id))
+        }
+    }
+
+    fun getConditionBitmap(condition: ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit): Job =
+        getImageConditionBitmap(bitmapRepository, condition, onBitmapLoaded)
+
     fun saveLastConfig() {
         editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
             sharedPreferences.edit().putSwipeDurationConfig(swipe.swipeDuration ?: 0).apply()
         }
     }
 }
+
+data class SwipeToPositionUiState(
+    val positionType: Swipe.PositionType,
+    val isTypeFieldVisible: Boolean,
+    val isSelectorVisible: Boolean,
+    val isSelectorEnabled: Boolean,
+    val selectorTitle: String,
+    val selectorDescription: String?,
+    val selectorBitmap: Bitmap? = null,
+)

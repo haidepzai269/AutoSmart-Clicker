@@ -46,6 +46,7 @@ internal fun TriggerCondition.getIconRes(): Int =
     when (this) {
         is TriggerCondition.OnBroadcastReceived -> R.drawable.ic_broadcast_received
         is TriggerCondition.OnCounterCountReached -> R.drawable.ic_counter_reached
+        is TriggerCondition.OnMotionDetected -> R.drawable.ic_hint_move
         is TriggerCondition.OnTimerReached -> R.drawable.ic_timer_reached
     }
 
@@ -61,6 +62,12 @@ private fun TriggerCondition.getTriggerConditionDescription(context: Context): S
             counterName,
             getComparisonOperationDisplayName(context),
             counterValue.value.toString(),
+        )
+
+        is TriggerCondition.OnMotionDetected -> context.getString(
+            R.string.item_motion_detected_details,
+            sensorType.getDisplayName(context),
+            threshold,
         )
 
         is TriggerCondition.OnTimerReached -> context.getString(
@@ -85,3 +92,11 @@ private fun TriggerCondition.OnBroadcastReceived.toBroadcastActionDisplayName():
         intentAction.substring(lastDotIndex + 1)
     else intentAction
 }
+
+private fun TriggerCondition.OnMotionDetected.SensorType.getDisplayName(context: Context): String =
+    when (this) {
+        TriggerCondition.OnMotionDetected.SensorType.ACCELEROMETER ->
+            context.getString(R.string.dropdown_motion_sensor_type_accelerometer)
+        TriggerCondition.OnMotionDetected.SensorType.GYROSCOPE ->
+            context.getString(R.string.dropdown_motion_sensor_type_gyroscope)
+    }

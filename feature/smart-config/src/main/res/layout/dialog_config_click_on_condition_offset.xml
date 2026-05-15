@@ -68,6 +68,19 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="@dimen/margin_vertical_large"/>
 
+            <include layout="@layout/include_field_text_input"
+                android:id="@+id/field_range_x"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/margin_vertical_default"
+                android:layout_marginBottom="@dimen/margin_vertical_extra_large"/>
+
+            <include layout="@layout/include_field_text_input"
+                android:id="@+id/field_range_y"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/margin_vertical_large"/>
+
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

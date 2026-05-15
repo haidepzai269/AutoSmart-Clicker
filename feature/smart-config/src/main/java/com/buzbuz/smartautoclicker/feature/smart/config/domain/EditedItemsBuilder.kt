@@ -191,10 +191,20 @@ class EditedItemsBuilder internal constructor(
             restartWhenReached = false,
         )
 
+    fun createNewOnMotionDetected(context: Context): TriggerCondition.OnMotionDetected =
+        TriggerCondition.OnMotionDetected(
+            id = conditionsIdCreator.generateNewIdentifier(),
+            eventId = getEditedEventIdOrThrow(),
+            name = defaultValues.conditionName(context),
+            sensorType = defaultValues.motionSensorType(),
+            threshold = defaultValues.motionThreshold(),
+        )
+
     fun createNewTriggerConditionFrom(condition: TriggerCondition, eventId: Identifier = getEditedEventIdOrThrow()): TriggerCondition =
         when (condition) {
             is TriggerCondition.OnBroadcastReceived -> createNewOnBroadcastReceivedFrom(condition, eventId)
             is TriggerCondition.OnCounterCountReached -> createNewOnCounterReachedFrom(condition, eventId)
+            is TriggerCondition.OnMotionDetected -> createNewOnMotionDetectedFrom(condition, eventId)
             is TriggerCondition.OnTimerReached -> createNewOnTimerReachedFrom(condition, eventId)
         }
 
@@ -215,6 +225,13 @@ class EditedItemsBuilder internal constructor(
         )
 
     private fun createNewOnTimerReachedFrom(condition: TriggerCondition.OnTimerReached, eventId: Identifier) =
+        condition.copy(
+            id = conditionsIdCreator.generateNewIdentifier(),
+            eventId = eventId,
+            name = "" + condition.name,
+        )
+
+    private fun createNewOnMotionDetectedFrom(condition: TriggerCondition.OnMotionDetected, eventId: Identifier) =
         condition.copy(
             id = conditionsIdCreator.generateNewIdentifier(),
             eventId = eventId,

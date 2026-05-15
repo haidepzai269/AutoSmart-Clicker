@@ -19,6 +19,7 @@ package com.buzbuz.smartautoclicker.core.dumb.domain.model
 import android.graphics.Point
 import com.buzbuz.smartautoclicker.core.base.interfaces.Identifiable
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
+import com.buzbuz.smartautoclicker.core.common.actions.gesture.GESTURE_TRACK_DEFAULT
 
 sealed class DumbAction : Identifiable {
 
@@ -48,6 +49,7 @@ sealed class DumbAction : Identifiable {
         override val repeatDelayMs: Long,
         val position: Point,
         val pressDurationMs: Long,
+        val trackIndex: Int = GESTURE_TRACK_DEFAULT,
     ) : DumbAction(), RepeatableWithDelay {
 
         override fun isValid(): Boolean =
@@ -65,6 +67,7 @@ sealed class DumbAction : Identifiable {
         val fromPosition: Point,
         val toPosition: Point,
         val swipeDurationMs: Long,
+        val trackIndex: Int = GESTURE_TRACK_DEFAULT,
     ) : DumbAction(), RepeatableWithDelay {
         override fun isValid(): Boolean =
             name.isNotEmpty() && swipeDurationMs > 0 && isRepeatCountValid() && isRepeatDelayValid()

@@ -31,8 +31,9 @@ internal class ProcessingState(
     private val eventsState: EventsState = EventsState(imageEvents, triggerEvents),
     private val broadcastsState: BroadcastsState = BroadcastsState(triggerEvents),
     private val countersState: CountersState = CountersState(imageEvents, triggerEvents, progressListener),
+    private val motionState: MotionState = MotionState(triggerEvents),
     private val timersState: TimersState = TimersState(triggerEvents),
-) : IBroadcastsState by broadcastsState, ICountersState by countersState, ITimersState by timersState, IEventsState by eventsState {
+) : IBroadcastsState by broadcastsState, ICountersState by countersState, IMotionState by motionState, ITimersState by timersState, IEventsState by eventsState {
 
     init {
         eventsState.setEventStateListener(object : EventStateListener {
@@ -43,16 +44,19 @@ internal class ProcessingState(
 
     fun onProcessingStarted(context: Context) {
         broadcastsState.onProcessingStarted(context)
+        motionState.onProcessingStarted(context)
         timersState.onProcessingStarted()
     }
 
     fun onProcessingStopped() {
         broadcastsState.onProcessingStopped()
+        motionState.onProcessingStopped()
         timersState.onProcessingStopped()
     }
 
     fun clearIterationState() {
         broadcastsState.clearReceivedBroadcast()
+        motionState.clearDetectedMotion()
     }
 
     private fun onEventEnabled(event: Event) {

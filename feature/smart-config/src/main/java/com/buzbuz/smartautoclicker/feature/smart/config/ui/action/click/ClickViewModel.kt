@@ -38,6 +38,7 @@ import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewsManager
 import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewType
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.ActionTrackDropdownItem
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiImageCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.toUiImageCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.utils.getEventConfigPreferences
@@ -104,6 +105,9 @@ class ClickViewModel @Inject constructor(
     /** Tells if the press duration value is valid or not. */
     val pressDurationError: Flow<Boolean> = configuredClick
         .map { (it.pressDuration ?: -1) <= 0 }
+
+    val trackItem: Flow<ActionTrackDropdownItem> = configuredClick
+        .map { ActionTrackDropdownItem.fromTrackIndex(it.trackIndex) }
 
     val availableConditions: StateFlow<List<UiImageCondition>> = editionRepository.editionState.editedEventImageConditionsState
         .map { editedConditions ->
@@ -184,6 +188,12 @@ class ClickViewModel @Inject constructor(
     fun setPressDuration(durationMs: Long?) {
         editionRepository.editionState.getEditedAction<Click>()?.let { click ->
             editionRepository.updateEditedAction(click.copy(pressDuration = durationMs))
+        }
+    }
+
+    fun setTrack(trackItem: ActionTrackDropdownItem) {
+        editionRepository.editionState.getEditedAction<Click>()?.let { click ->
+            editionRepository.updateEditedAction(click.copy(trackIndex = trackItem.trackIndex))
         }
     }
 

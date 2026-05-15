@@ -43,6 +43,7 @@ internal object ActionTestsData {
     private const val CLICK_PRESS_DURATION = 250L
     private const val CLICK_X_POSITION = 24
     private const val CLICK_Y_POSITION = 87
+    private const val CLICK_TRACK_INDEX = 3
 
     fun getNewClickEntity(
         id: Long = CLICK_ID,
@@ -52,6 +53,7 @@ internal object ActionTestsData {
         x: Int? = CLICK_X_POSITION,
         y: Int? = CLICK_Y_POSITION,
         clickOnConditionId: Long? = null,
+        trackIndex: Int = CLICK_TRACK_INDEX,
         positionType: ClickPositionType =
             if (x != null && y != null) ClickPositionType.USER_SELECTED
             else ClickPositionType.ON_DETECTED_CONDITION,
@@ -59,7 +61,7 @@ internal object ActionTestsData {
     ) = CompleteActionEntity(
         action = ActionEntity(id, eventId, priority, name, ActionType.CLICK, x = x, y = y,
             clickOnConditionId = clickOnConditionId, clickPositionType = positionType,
-            pressDuration = pressDuration),
+            pressDuration = pressDuration, trackIndex = trackIndex),
         intentExtras = emptyList(),
         eventsToggle = emptyList(),
     )
@@ -72,6 +74,7 @@ internal object ActionTestsData {
         x: Int? = CLICK_X_POSITION,
         y: Int? = CLICK_Y_POSITION,
         clickOnConditionId: Long? = null,
+        trackIndex: Int = CLICK_TRACK_INDEX,
         positionType: Click.PositionType =
             if (x != null && y != null) Click.PositionType.USER_SELECTED
             else Click.PositionType.ON_DETECTED_CONDITION,
@@ -79,6 +82,7 @@ internal object ActionTestsData {
     ) = Click(id.asIdentifier(), eventId.asIdentifier(), name, priority, pressDuration, positionType,
         if (x != null && y != null) Point(x, y) else null,
         clickOnConditionId?.let { Identifier(databaseId = clickOnConditionId) },
+        trackIndex = trackIndex,
     )
 
 
@@ -91,6 +95,7 @@ internal object ActionTestsData {
     private const val SWIPE_FROM_Y_POSITION = 78
     private const val SWIPE_TO_X_POSITION = 789
     private const val SWIPE_TO_Y_POSITION = 1445
+    private const val SWIPE_TRACK_INDEX = 4
 
     fun getNewSwipeEntity(
         id: Long = SWIPE_ID,
@@ -101,10 +106,11 @@ internal object ActionTestsData {
         fromY: Int = SWIPE_FROM_Y_POSITION,
         toX: Int = SWIPE_TO_X_POSITION,
         toY: Int = SWIPE_TO_Y_POSITION,
+        trackIndex: Int = SWIPE_TRACK_INDEX,
         eventId: Long,
     ) = CompleteActionEntity(
         action = ActionEntity(id, eventId, priority, name, ActionType.SWIPE, fromX = fromX, fromY = fromY, toX = toX,
-            toY = toY, swipeDuration = swipeDuration),
+            toY = toY, swipeDuration = swipeDuration, trackIndex = trackIndex),
         intentExtras = emptyList(),
         eventsToggle = emptyList(),
     )
@@ -118,10 +124,12 @@ internal object ActionTestsData {
         fromY: Int? = SWIPE_FROM_Y_POSITION,
         toX: Int? = SWIPE_TO_X_POSITION,
         toY: Int? = SWIPE_TO_Y_POSITION,
+        trackIndex: Int = SWIPE_TRACK_INDEX,
         eventId: Long,
     ) : Swipe = Swipe(id.asIdentifier(), eventId.asIdentifier(), name, priority, swipeDuration,
         if (fromX != null && fromY != null) Point(fromX, fromY) else null,
         if (toX != null && toY != null) Point(toX, toY) else null,
+        trackIndex = trackIndex,
     )
 
 

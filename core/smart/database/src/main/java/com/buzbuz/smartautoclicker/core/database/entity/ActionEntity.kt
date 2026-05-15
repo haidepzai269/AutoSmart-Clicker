@@ -127,6 +127,9 @@ data class ActionEntity(
     @ColumnInfo(name = "pressDuration") val pressDuration: Long? = null,
     @ColumnInfo(name = "clickOffsetX") val clickOffsetX: Int? = null,
     @ColumnInfo(name = "clickOffsetY") val clickOffsetY: Int? = null,
+    @ColumnInfo(name = "click_offset_range_x") val clickOffsetRangeX: Int? = null,
+    @ColumnInfo(name = "click_offset_range_y") val clickOffsetRangeY: Int? = null,
+    @ColumnInfo(name = "track_index") val trackIndex: Int? = 1,
 
     // ActionType.SWIPE
     @ColumnInfo(name = "fromX") val fromX: Int? = null,
@@ -134,6 +137,9 @@ data class ActionEntity(
     @ColumnInfo(name = "toX") val toX: Int? = null,
     @ColumnInfo(name = "toY") val toY: Int? = null,
     @ColumnInfo(name = "swipeDuration") val swipeDuration: Long? = null,
+    @ColumnInfo(name = "swipe_type") val swipeType: SwipeType? = null,
+    @ColumnInfo(name = "swipe_to_position_type") val swipeToPositionType: SwipePositionType? = null,
+    @ColumnInfo(name = "swipe_to_condition_id") val swipeToConditionId: Long? = null,
 
     // ActionType.PAUSE
     @ColumnInfo(name = "pauseDuration") val pauseDuration: Long? = null,

@@ -85,6 +85,7 @@ internal class ConditionsVerifier(
         when (condition) {
             is TriggerCondition.OnBroadcastReceived -> verifyOnBroadcastReceived(condition)
             is TriggerCondition.OnCounterCountReached -> verifyOnCounterReached(condition)
+            is TriggerCondition.OnMotionDetected -> verifyOnMotionDetected(condition)
             is TriggerCondition.OnTimerReached -> verifyOnTimerReached(condition)
         }
 
@@ -116,6 +117,9 @@ internal class ConditionsVerifier(
                     counterValue < operandValue
             }
         } ?: false
+
+    private fun verifyOnMotionDetected(condition: TriggerCondition.OnMotionDetected): Boolean =
+        state.isMotionDetected(condition)
 
     private fun verifyOnTimerReached(condition: TriggerCondition.OnTimerReached): Boolean {
         val currentTsMs = currentVerificationTsMs ?: return false

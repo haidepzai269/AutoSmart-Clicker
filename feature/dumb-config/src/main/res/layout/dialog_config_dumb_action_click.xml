@@ -63,6 +63,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
 
+            <include layout="@layout/include_input_field_dropdown"
+                android:id="@+id/field_track"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/margin_vertical_default"/>
+
             <com.google.android.material.card.MaterialCardView
                 style="@style/AppTheme.Widget.Card"
                 android:layout_width="match_parent"

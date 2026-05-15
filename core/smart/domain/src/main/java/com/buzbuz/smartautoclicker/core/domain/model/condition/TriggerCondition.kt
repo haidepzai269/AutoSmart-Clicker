@@ -28,6 +28,7 @@ sealed class TriggerCondition: Condition(), Identifiable, Completable {
     fun copy(evtId: Identifier) = when (this) {
         is OnBroadcastReceived -> (this as OnBroadcastReceived).copy(eventId = evtId)
         is OnCounterCountReached -> (this as OnCounterCountReached).copy(eventId = evtId)
+        is OnMotionDetected -> (this as OnMotionDetected).copy(eventId = evtId)
         is OnTimerReached -> (this as OnTimerReached).copy(eventId = evtId)
     }
 
@@ -81,6 +82,30 @@ sealed class TriggerCondition: Condition(), Identifiable, Completable {
 
         override fun hashCodeNoIds(): Int =
             super.hashCode() + counterName.hashCode() + comparisonOperation.hashCode() + counterValue.hashCode()
+    }
+
+    data class OnMotionDetected(
+        override val id: Identifier,
+        override val eventId: Identifier,
+        override val name: String,
+        val sensorType: SensorType,
+        val threshold: Float,
+    ) : TriggerCondition() {
+
+        /**
+         * Motion sensors supported by the trigger engine.
+         * /!\ DO NOT RENAME: SensorType enum name is used in the database.
+         */
+        enum class SensorType {
+            ACCELEROMETER,
+            GYROSCOPE,
+        }
+
+        override fun isComplete(): Boolean =
+            super.isComplete() && threshold > 0f
+
+        override fun hashCodeNoIds(): Int =
+            super.hashCode() + sensorType.hashCode() + threshold.hashCode()
     }
 
     data class OnTimerReached(

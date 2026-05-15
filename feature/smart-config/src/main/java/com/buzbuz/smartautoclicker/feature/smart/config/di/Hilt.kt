@@ -46,6 +46,7 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.image.brief
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.TriggerConditionListViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.broadcast.BroadcastReceivedConditionViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.counter.CounterReachedConditionViewModel
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.motion.MotionDetectedConditionViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.timer.TimerReachedConditionViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.EventDialogViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.copy.EventCopyModel
@@ -75,6 +76,7 @@ interface ScenarioConfigViewModelsEntryPoint {
     fun conditionCopyViewModel(): ConditionCopyModel
     fun counterNameSelectionViewModel(): CounterNameSelectionViewModel
     fun counterReachedConditionViewModel(): CounterReachedConditionViewModel
+    fun motionDetectedConditionViewModel(): MotionDetectedConditionViewModel
     fun eventCopyModel(): EventCopyModel
     fun eventDialogViewModel(): EventDialogViewModel
     fun eventTogglesViewModel(): EventTogglesViewModel

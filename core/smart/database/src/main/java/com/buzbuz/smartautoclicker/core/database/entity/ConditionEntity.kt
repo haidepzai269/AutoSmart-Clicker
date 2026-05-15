@@ -95,4 +95,8 @@ data class ConditionEntity(
     // ConditionType.ON_TIMER_REACHED
     @ColumnInfo(name = "timer_value_ms") val timerValueMs: Long? = null,
     @ColumnInfo(name = "timer_restart_when_reached") val restartWhenReached: Boolean? = null,
+
+    // ConditionType.ON_MOTION_DETECTED
+    @ColumnInfo(name = "motion_sensor_type") val motionSensorType: String? = null,
+    @ColumnInfo(name = "motion_threshold") val motionThreshold: Float? = null,
 ) : EntityWithId

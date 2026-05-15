@@ -27,6 +27,7 @@ import com.buzbuz.smartautoclicker.core.common.actions.utils.MAXIMUM_STROKE_DURA
 import com.buzbuz.smartautoclicker.core.common.actions.utils.MINIMUM_STROKE_DURATION_MS
 import com.buzbuz.smartautoclicker.core.common.actions.utils.RANDOMIZATION_DURATION_MAX_OFFSET_MS
 import com.buzbuz.smartautoclicker.core.common.actions.utils.RANDOMIZATION_POSITION_MAX_OFFSET_PX
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
@@ -42,8 +43,47 @@ fun Path.moveTo(position: Point, random: Random?) {
 
 fun Path.line(from: Point?, to: Point?, random: Random?) {
     if (from == null || to == null) return
-
     moveTo(from, random)
+    lineTo(to, random)
+}
+
+fun Path.curve(from: Point?, to: Point?, random: Random?) {
+    if (from == null || to == null) return
+    moveTo(from, random)
+    val dx = (to.x - from.x).toFloat()
+    val dy = (to.y - from.y).toFloat()
+    val len = hypot(dx, dy).coerceAtLeast(1f)
+    val cpX = ((from.x + to.x) / 2f - dy / len * len * 0.25f).coerceAtLeast(0f)
+    val cpY = ((from.y + to.y) / 2f + dx / len * len * 0.25f).coerceAtLeast(0f)
+    quadTo(cpX, cpY, to.x.toFloat().coerceAtLeast(0f), to.y.toFloat().coerceAtLeast(0f))
+}
+
+fun Path.zigzag(from: Point?, to: Point?, random: Random?) {
+    if (from == null || to == null) return
+    val steps = 6
+    val amplitude = 50
+    moveTo(from, random)
+    val dx = (to.x - from.x).toFloat()
+    val dy = (to.y - from.y).toFloat()
+    val len = hypot(dx, dy).coerceAtLeast(1f)
+    val perpX = -dy / len
+    val perpY = dx / len
+    for (i in 1..steps) {
+        val t = i.toFloat() / steps
+        val baseX = from.x + dx * t
+        val baseY = from.y + dy * t
+        val sign = if (i % 2 == 0) 1f else -1f
+        lineTo(Point((baseX + perpX * amplitude * sign).toInt().coerceAtLeast(0),
+                     (baseY + perpY * amplitude * sign).toInt().coerceAtLeast(0)), random)
+    }
+}
+
+fun Path.bounce(from: Point?, to: Point?, random: Random?) {
+    if (from == null || to == null) return
+    moveTo(from, random)
+    val overshootX = (to.x + (to.x - from.x) * 0.2f).toInt().coerceAtLeast(0)
+    val overshootY = (to.y + (to.y - from.y) * 0.2f).toInt().coerceAtLeast(0)
+    lineTo(Point(overshootX, overshootY), random)
     lineTo(to, random)
 }
 
@@ -61,10 +101,17 @@ fun GestureDescription.Builder.buildSingleStroke(
     startTime: Long = 0,
     random: Random?,
 ): GestureDescription {
+    addSingleStroke(path, durationMs, startTime, random)
+    return build()
+}
 
-    val actualDurationMs = random
-        ?.nextLongInOffset(durationMs, RANDOMIZATION_DURATION_MAX_OFFSET_MS)
-        ?: durationMs
+fun GestureDescription.Builder.addSingleStroke(
+    path: Path,
+    durationMs: Long,
+    startTime: Long = 0,
+    random: Random?,
+): Long {
+    val actualDurationMs = getActualStrokeDuration(durationMs, random)
 
     try {
         addStroke(
@@ -80,8 +127,12 @@ fun GestureDescription.Builder.buildSingleStroke(
         throw IllegalArgumentException("Invalid gesture; Duration=$durationMs", ex)
     }
 
-    return build()
+    return actualDurationMs
 }
+
+internal fun getActualStrokeDuration(durationMs: Long, random: Random?): Long =
+    (random?.nextLongInOffset(durationMs, RANDOMIZATION_DURATION_MAX_OFFSET_MS) ?: durationMs)
+        .toNormalizedStrokeDurationMs()
 
 private fun Long.toNormalizedStrokeStartTime(): Long =
     max(0, this)

@@ -40,6 +40,11 @@ sealed class TriggerConditionTypeChoice(
         R.string.item_counter_reached_desc,
         R.drawable.ic_counter_reached,
     )
+    data object OnMotionDetected : TriggerConditionTypeChoice(
+        R.string.item_motion_detected_title,
+        R.string.item_motion_detected_desc,
+        R.drawable.ic_hint_move,
+    )
     data object OnTimerReached : TriggerConditionTypeChoice(
         R.string.item_timer_reached_title,
         R.string.item_timer_reached_desc,
@@ -50,5 +55,6 @@ sealed class TriggerConditionTypeChoice(
 fun allTriggerConditionChoices() = listOf(
     TriggerConditionTypeChoice.OnBroadcastReceived,
     TriggerConditionTypeChoice.OnCounterReached,
+    TriggerConditionTypeChoice.OnMotionDetected,
     TriggerConditionTypeChoice.OnTimerReached,
 )

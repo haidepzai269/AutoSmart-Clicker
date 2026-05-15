@@ -49,6 +49,7 @@ internal fun ImageCondition.toEntity() = ConditionEntity(
 internal fun TriggerCondition.toEntity(): ConditionEntity = when (this) {
     is TriggerCondition.OnBroadcastReceived -> toBroadcastReceivedEntity()
     is TriggerCondition.OnCounterCountReached -> toCounterReachedEntity()
+    is TriggerCondition.OnMotionDetected -> toMotionDetectedEntity()
     is TriggerCondition.OnTimerReached -> toTimerReachedEntity()
 }
 
@@ -90,12 +91,24 @@ private fun TriggerCondition.OnTimerReached.toTimerReachedEntity(): ConditionEnt
         priority = 0,
     )
 
+private fun TriggerCondition.OnMotionDetected.toMotionDetectedEntity(): ConditionEntity =
+    ConditionEntity(
+        id = id.databaseId,
+        eventId = eventId.databaseId,
+        name = name,
+        type = ConditionType.ON_MOTION_DETECTED,
+        motionSensorType = sensorType.name,
+        motionThreshold = threshold,
+        priority = 0,
+    )
+
 
 internal fun ConditionEntity.toDomain(cleanIds: Boolean = false): Condition =
     when (type) {
         ConditionType.ON_IMAGE_DETECTED -> toDomainImageCondition(cleanIds)
         ConditionType.ON_BROADCAST_RECEIVED -> toDomainBroadcastReceived(cleanIds)
         ConditionType.ON_COUNTER_REACHED -> toDomainCounterReached(cleanIds)
+        ConditionType.ON_MOTION_DETECTED -> toDomainMotionDetected(cleanIds)
         ConditionType.ON_TIMER_REACHED -> toDomainTimerReached(cleanIds)
     }
 
@@ -144,6 +157,15 @@ private fun ConditionEntity.toDomainTimerReached(cleanIds: Boolean = false): Tri
         name = name,
         durationMs = timerValueMs!!,
         restartWhenReached = restartWhenReached!!,
+    )
+
+private fun ConditionEntity.toDomainMotionDetected(cleanIds: Boolean = false): TriggerCondition =
+    TriggerCondition.OnMotionDetected(
+        id = Identifier(id = id, asTemporary = cleanIds),
+        eventId = Identifier(id = eventId, asTemporary = cleanIds),
+        name = name,
+        sensorType = TriggerCondition.OnMotionDetected.SensorType.valueOf(motionSensorType!!),
+        threshold = motionThreshold!!,
     )
 
 private fun CounterComparisonOperation.toDomain(): TriggerCondition.OnCounterCountReached.ComparisonOperation =

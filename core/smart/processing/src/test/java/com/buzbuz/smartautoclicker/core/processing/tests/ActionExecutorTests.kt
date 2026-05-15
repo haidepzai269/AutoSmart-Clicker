@@ -73,20 +73,22 @@ class ActionExecutorTests {
         private const val TEST_X2 = 24
         private const val TEST_Y1 = 88
         private const val TEST_Y2 = 76
+        private const val TEST_TRACK_1 = 1
+        private const val TEST_TRACK_2 = 2
 
         fun getNewDefaultEvent(operator: Int = OR, conditions: List<ImageCondition> = emptyList(), actions: List<Action> = emptyList()) =
             ImageEvent(TEST_EVENT_ID, Identifier(databaseId = 12L), "Name", operator, actions, conditions, true, 0, keepDetecting = false)
 
-        fun getNewDefaultClickUserPos(id: Long, duration: Long = TEST_DURATION) =
+        fun getNewDefaultClickUserPos(id: Long, duration: Long = TEST_DURATION, trackIndex: Int = TEST_TRACK_1) =
             Click(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 0, duration, Click.PositionType.USER_SELECTED, Point(
                 TEST_X1, TEST_Y1
-            ), null)
-        fun getNewDefaultClickCondition(id: Long, conditionId: Long? = null) =
-            Click(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 1, TEST_DURATION, Click.PositionType.ON_DETECTED_CONDITION, null, conditionId?.let { Identifier(databaseId = conditionId) })
-        fun getNewDefaultSwipe(id: Long) =
+            ), null, trackIndex = trackIndex)
+        fun getNewDefaultClickCondition(id: Long, conditionId: Long? = null, trackIndex: Int = TEST_TRACK_1) =
+            Click(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 1, TEST_DURATION, Click.PositionType.ON_DETECTED_CONDITION, null, conditionId?.let { Identifier(databaseId = conditionId) }, trackIndex = trackIndex)
+        fun getNewDefaultSwipe(id: Long, trackIndex: Int = TEST_TRACK_1) =
             Swipe(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 2, TEST_DURATION, Point(TEST_X1, TEST_Y1), Point(
                 TEST_X2, TEST_Y2
-            ))
+            ), trackIndex = trackIndex)
         fun getNewDefaultPause(id: Long) =
             Pause(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 3, TEST_DURATION)
 
@@ -99,11 +101,14 @@ class ActionExecutorTests {
 
     private lateinit var actionExecutor: ActionExecutor
 
-    private fun assertActionGesture(gesture: GestureDescription) {
-        assertEquals("Gesture should contains only one stroke", 1, gesture.strokeCount)
-        gesture.getStroke(0).let { stroke ->
-            assertEquals("Gesture duration is invalid", TEST_DURATION, stroke.duration)
-            assertEquals("Gesture start time is invalid", 0, stroke.startTime)
+    private fun assertActionGesture(gesture: GestureDescription, expectedStrokeCount: Int = 1, expectedStartTimes: List<Long> = listOf(0L)) {
+        assertEquals("Gesture contains an invalid stroke count", expectedStrokeCount, gesture.strokeCount)
+
+        expectedStartTimes.forEachIndexed { index, expectedStartTime ->
+            gesture.getStroke(index).let { stroke ->
+                assertEquals("Gesture duration is invalid", TEST_DURATION, stroke.duration)
+                assertEquals("Gesture start time is invalid", expectedStartTime, stroke.startTime)
+            }
         }
     }
 
@@ -238,10 +243,44 @@ class ActionExecutorTests {
     }
 
     @Test
+    fun execute_parallelTracks_sameBatch() = runTest {
+        val firstClick = getNewDefaultClickUserPos(1, trackIndex = TEST_TRACK_1)
+        val secondSwipe = getNewDefaultSwipe(2, trackIndex = TEST_TRACK_2)
+
+        actionExecutor.executeActions(
+            event = getNewDefaultEvent(actions = listOf(firstClick, secondSwipe)),
+            results = ConditionsResults(),
+        )
+
+        val gestureCaptor = argumentCaptor<GestureDescription>()
+        verify(mockAndroidExecutor).dispatchGesture(gestureCaptor.capture())
+        assertActionGesture(gestureCaptor.lastValue, expectedStrokeCount = 2, expectedStartTimes = listOf(0L, 0L))
+    }
+
+    @Test
+    fun execute_sameTrack_serializedInBatch() = runTest {
+        val firstClick = getNewDefaultClickUserPos(1, trackIndex = TEST_TRACK_1)
+        val secondSwipe = getNewDefaultSwipe(2, trackIndex = TEST_TRACK_1)
+
+        actionExecutor.executeActions(
+            event = getNewDefaultEvent(actions = listOf(firstClick, secondSwipe)),
+            results = ConditionsResults(),
+        )
+
+        val gestureCaptor = argumentCaptor<GestureDescription>()
+        verify(mockAndroidExecutor).dispatchGesture(gestureCaptor.capture())
+        assertActionGesture(
+            gestureCaptor.lastValue,
+            expectedStrokeCount = 2,
+            expectedStartTimes = listOf(0L, TEST_DURATION),
+        )
+    }
+
+    @Test
     fun execute_mixed() = runTest {
-        val click = getNewDefaultClickUserPos(1)
+        val click = getNewDefaultClickUserPos(1, trackIndex = TEST_TRACK_1)
         val pause = getNewDefaultPause(2)
-        val swipe = getNewDefaultSwipe(3)
+        val swipe = getNewDefaultSwipe(3, trackIndex = TEST_TRACK_2)
         val gestureCaptor = argumentCaptor<GestureDescription>()
 
         // Execute the actions.

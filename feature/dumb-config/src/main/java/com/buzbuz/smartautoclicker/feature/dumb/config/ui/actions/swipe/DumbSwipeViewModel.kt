@@ -27,6 +27,7 @@ import com.buzbuz.smartautoclicker.feature.dumb.config.data.getDumbConfigPrefere
 import com.buzbuz.smartautoclicker.feature.dumb.config.data.putSwipeDurationConfig
 import com.buzbuz.smartautoclicker.feature.dumb.config.data.putSwipeRepeatCountConfig
 import com.buzbuz.smartautoclicker.feature.dumb.config.data.putSwipeRepeatDelayConfig
+import com.buzbuz.smartautoclicker.feature.dumb.config.ui.actions.ActionTrackDropdownItem
 import dagger.hilt.android.qualifiers.ApplicationContext
 
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +63,9 @@ class DumbSwipeViewModel @Inject constructor(
     /** Tells if the press duration value is valid or not. */
     val swipeDurationError: Flow<Boolean> = editedDumbSwipe
         .map { it.swipeDurationMs <= 0 }
+
+    val trackItem: Flow<ActionTrackDropdownItem> = editedDumbSwipe
+        .map { ActionTrackDropdownItem.fromTrackIndex(it.trackIndex) }
 
     /** The number of times to repeat the action. */
     val repeatCount: Flow<String> = editedDumbSwipe
@@ -124,6 +128,10 @@ class DumbSwipeViewModel @Inject constructor(
     fun setPositions(from: Point?, to: Point?) {
         if (from == null || to == null) return
         _editedDumbSwipe.value = _editedDumbSwipe.value?.copy(fromPosition = from, toPosition = to)
+    }
+
+    fun setTrack(trackItem: ActionTrackDropdownItem) {
+        _editedDumbSwipe.value = _editedDumbSwipe.value?.copy(trackIndex = trackItem.trackIndex)
     }
 
     fun saveLastConfig(context: Context) {

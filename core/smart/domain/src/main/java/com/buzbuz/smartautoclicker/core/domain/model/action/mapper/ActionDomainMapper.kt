@@ -9,6 +9,8 @@ import com.buzbuz.smartautoclicker.core.database.entity.ClickPositionType
 import com.buzbuz.smartautoclicker.core.database.entity.CompleteActionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.EventToggleType
 import com.buzbuz.smartautoclicker.core.database.entity.NotificationMessageType
+import com.buzbuz.smartautoclicker.core.database.entity.SwipePositionType as DbSwipePositionType
+import com.buzbuz.smartautoclicker.core.database.entity.SwipeType as DbSwipeType
 import com.buzbuz.smartautoclicker.core.database.entity.SystemActionType
 import com.buzbuz.smartautoclicker.core.domain.model.CounterOperationValue
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
@@ -48,7 +50,11 @@ private fun CompleteActionEntity.toDomainClick(cleanIds: Boolean = false) = Clic
     clickOnConditionId = action.clickOnConditionId?.let { Identifier(id = it, asTemporary = cleanIds) },
     clickOffset =
         if (action.clickOffsetX != null && action.clickOffsetY != null) Point(action.clickOffsetX!!, action.clickOffsetY!!)
-        else null
+        else null,
+    clickOffsetRandomRange =
+        if (action.clickOffsetRangeX != null && action.clickOffsetRangeY != null) Point(action.clickOffsetRangeX!!, action.clickOffsetRangeY!!)
+        else null,
+    trackIndex = action.trackIndex ?: DEFAULT_TRACK_INDEX,
 )
 
 private fun CompleteActionEntity.toDomainSwipe(cleanIds: Boolean = false) = Swipe(
@@ -59,6 +65,10 @@ private fun CompleteActionEntity.toDomainSwipe(cleanIds: Boolean = false) = Swip
     swipeDuration = action.swipeDuration!!,
     from = getPositionIfValid(action.fromX, action.fromY),
     to = getPositionIfValid(action.toX, action.toY),
+    swipeType = action.swipeType?.toDomainSwipeType() ?: Swipe.SwipeType.LINEAR,
+    toPositionType = action.swipeToPositionType?.toDomainSwipePositionType() ?: Swipe.PositionType.USER_SELECTED,
+    toConditionId = action.swipeToConditionId?.let { Identifier(id = it, asTemporary = cleanIds) },
+    trackIndex = action.trackIndex ?: DEFAULT_TRACK_INDEX,
 )
 
 private fun CompleteActionEntity.toDomainPause(cleanIds: Boolean = false) = Pause(
@@ -137,6 +147,12 @@ private fun CompleteActionEntity.toDomainSetText(cleanIds: Boolean = false) = Se
 private fun ClickPositionType.toDomain(): Click.PositionType =
     Click.PositionType.valueOf(name)
 
+private fun DbSwipeType.toDomainSwipeType(): Swipe.SwipeType =
+    Swipe.SwipeType.valueOf(name)
+
+private fun DbSwipePositionType.toDomainSwipePositionType(): Swipe.PositionType =
+    Swipe.PositionType.valueOf(name)
+
 private fun EventToggleType.toDomain(): ToggleEvent.ToggleType =
     ToggleEvent.ToggleType.valueOf(name)
 
@@ -155,3 +171,5 @@ private fun String?.toComponentName(): ComponentName? = this?.let {
 
 private fun getPositionIfValid(x: Int?, y: Int?): Point? =
     if (x != null && y != null) Point(x, y) else null
+
+private const val DEFAULT_TRACK_INDEX = 1

@@ -48,6 +48,8 @@ internal object ConditionTestsData {
     const val CONDITION_COUNTER_VALUE = 10
 
     const val CONDITION_TIMER_MS = 500L
+    val CONDITION_MOTION_SENSOR = TriggerCondition.OnMotionDetected.SensorType.ACCELEROMETER
+    const val CONDITION_MOTION_THRESHOLD = 2.5f
 
     fun getNewImageConditionEntity(
         id: Long = CONDITION_ID,
@@ -127,4 +129,34 @@ internal object ConditionTestsData {
         restartWhenReached: Boolean = true,
         eventId: Long
     ) = TriggerCondition.OnTimerReached(id.asIdentifier(), eventId.asIdentifier(), name, timerValueMs, restartWhenReached)
+
+    fun getNewMotionDetectedConditionEntity(
+        id: Long = CONDITION_ID,
+        name: String = CONDITION_NAME,
+        sensorType: TriggerCondition.OnMotionDetected.SensorType = CONDITION_MOTION_SENSOR,
+        threshold: Float = CONDITION_MOTION_THRESHOLD,
+        eventId: Long,
+    ) = ConditionEntity(
+        id = id,
+        eventId = eventId,
+        name = name,
+        type = ConditionType.ON_MOTION_DETECTED,
+        priority = 0,
+        motionSensorType = sensorType.name,
+        motionThreshold = threshold,
+    )
+
+    fun getNewMotionDetectedCondition(
+        id: Long = CONDITION_ID,
+        name: String = CONDITION_NAME,
+        sensorType: TriggerCondition.OnMotionDetected.SensorType = CONDITION_MOTION_SENSOR,
+        threshold: Float = CONDITION_MOTION_THRESHOLD,
+        eventId: Long,
+    ) = TriggerCondition.OnMotionDetected(
+        id = id.asIdentifier(),
+        eventId = eventId.asIdentifier(),
+        name = name,
+        sensorType = sensorType,
+        threshold = threshold,
+    )
 }

@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew assembleDebug)",
+      "Bash(where java *)",
+      "Bash(java -version)",
+      "Read(//c/Program Files/Android/Android Studio/jbr/bin/**)",
+      "Read(//c/Program Files/Android/Android Studio/jre/bin/**)",
+      "Read(//c//**)",
+      "Bash(JAVA_HOME=/c/tmp/jdk-21.0.11+10 PATH=/c/tmp/jdk-21.0.11+10/bin:__TRACKED_VAR__ ./gradlew assembleDebug)",
+      "Bash(JAVA_HOME=/c/tmp/jdk-21.0.11+10 PATH=/c/tmp/jdk-21.0.11+10/bin:__TRACKED_VAR__ ./gradlew :core:smart:database:compileFDroidDebugKotlin :core:smart:domain:compileFDroidDebugKotlin :core:smart:processing:compileFDroidDebugKotlin :feature:smart-config:compileFDroidDebugKotlin)",
+      "Bash(JAVA_HOME=/c/tmp/jdk-21.0.11+10 PATH=/c/tmp/jdk-21.0.11+10/bin:__TRACKED_VAR__ ./gradlew assembleFDroidDebug)",
+      "Bash(JAVA_HOME=/c/tmp/jdk-21.0.11+10 PATH=/c/tmp/jdk-21.0.11+10/bin:__TRACKED_VAR__ ./gradlew :core:smart:processing:compileFDroidDebugKotlin)",
+      "Bash(/c/tmp/jdk-21.0.11+10/bin/keytool *)",
+      "Bash(JAVA_HOME=/c/tmp/jdk-21.0.11+10 PATH=/c/tmp/jdk-21.0.11+10/bin:__TRACKED_VAR__ ./gradlew assembleFDroidRelease -PsigningStorePassword=haidepzai269 -PsigningKeyAlias=smartautoclicker -PsigningKeyPassword=haidepzai269)",
+      "Bash(gh --version)",
+      "Bash(git add *)"
+    ]
+  }
+}

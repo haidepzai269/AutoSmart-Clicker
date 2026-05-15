@@ -51,11 +51,14 @@ import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnCheckedListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnClickListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setTitle
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setupDescriptions
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setItems
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setSelectedItem
 import com.buzbuz.smartautoclicker.core.ui.utils.MinMaxInputFilter
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ClickDescription
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogConfigActionClickBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.ActionTrackDropdownItem
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.OnActionConfigCompleteListener
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showCloseWithoutSavingDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.image.ImageConditionSelectionDialog
@@ -111,6 +114,12 @@ class ClickDialog(
             }
             hideSoftInputOnFocusLoss(fieldPressDuration.textField)
 
+            fieldTrack.setItems(
+                label = context.getString(R.string.dropdown_action_track_label),
+                items = ActionTrackDropdownItem.items,
+                onItemSelected = viewModel::setTrack,
+            )
+
             fieldClickType.apply {
                 setTitle(context.getString(R.string.field_click_type_title))
                 setupDescriptions(
@@ -155,6 +164,7 @@ class ClickDialog(
                 launch { viewModel.nameError.collect(viewBinding.fieldName::setError)}
                 launch { viewModel.pressDuration.collect(::updateClickDuration) }
                 launch { viewModel.pressDurationError.collect(viewBinding.fieldPressDuration::setError)}
+                launch { viewModel.trackItem.collect(viewBinding.fieldTrack::setSelectedItem) }
                 launch { viewModel.positionStateUi.collect(::updateClickPositionUiState) }
                 launch { viewModel.isValidAction.collect(::updateSaveButton) }
             }

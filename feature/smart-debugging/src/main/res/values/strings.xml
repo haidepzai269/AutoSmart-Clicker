@@ -70,6 +70,9 @@
     <string name="item_event_occurrence_details_trigger_desc_broadcast">Broadcast received: %1$s</string>
     <string name="item_event_occurrence_details_trigger_desc_timer">Timer reached: %1$s</string>
     <string name="item_event_occurrence_details_trigger_desc_counter">Counter reached: %1$s %2$s %3$s</string>
+    <string name="item_event_occurrence_details_trigger_desc_motion">Motion detected: %1$s over %2$.1f</string>
+    <string name="item_event_occurrence_details_trigger_motion_accelerometer">Accelerometer</string>
+    <string name="item_event_occurrence_details_trigger_motion_gyroscope">Gyroscope</string>
 
     <!-- Debug Report Event Occurrence counters Tab -->
     <string name="title_event_occurrence_counters_empty">No counters</string>

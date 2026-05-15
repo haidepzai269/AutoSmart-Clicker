@@ -89,6 +89,11 @@
     <string name="input_field_label_maximum_duration">Maximum duration (minutes)</string>
     <string name="input_field_label_repeat_count">Repeat count</string>
     <string name="input_field_label_repeat_delay">Repeat delay (ms)</string>
+    <string name="dropdown_action_track_label">Track</string>
+    <string name="dropdown_action_track_1">Track 1</string>
+    <string name="dropdown_action_track_2">Track 2</string>
+    <string name="dropdown_action_track_3">Track 3</string>
+    <string name="dropdown_action_track_4">Track 4</string>
 
     <!--
       - Content description texts.

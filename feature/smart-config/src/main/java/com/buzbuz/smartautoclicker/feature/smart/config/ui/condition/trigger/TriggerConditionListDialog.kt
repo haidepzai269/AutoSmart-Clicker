@@ -43,6 +43,7 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.OnCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.copy.ConditionCopyDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.broadcast.BroadcastReceivedConditionDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.counter.CounterReachedConditionDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.motion.MotionDetectedConditionDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.timer.TimerReachedConditionDialog
 
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -152,6 +153,8 @@ class TriggerConditionListDialog() : OverlayDialog(R.style.ScenarioConfigTheme) 
                 BroadcastReceivedConditionDialog(conditionConfigDialogListener)
             is TriggerCondition.OnCounterCountReached ->
                 CounterReachedConditionDialog(conditionConfigDialogListener)
+            is TriggerCondition.OnMotionDetected ->
+                MotionDetectedConditionDialog(conditionConfigDialogListener)
             is TriggerCondition.OnTimerReached ->
                 TimerReachedConditionDialog(conditionConfigDialogListener)
         }

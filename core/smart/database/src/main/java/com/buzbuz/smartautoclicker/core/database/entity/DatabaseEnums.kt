@@ -93,6 +93,8 @@ enum class ConditionType {
     ON_COUNTER_REACHED,
     /** Condition fulfilled upon image detected. */
     ON_IMAGE_DETECTED,
+    /** Condition fulfilled upon device motion detected by a sensor. */
+    ON_MOTION_DETECTED,
     /** Toggle the enabled state of an event. */
     ON_TIMER_REACHED,
 }
@@ -161,6 +163,28 @@ enum class IntentExtraType {
     SHORT,
     STRING
 }
+
+/** The position mode for the end point of a [ActionType.SWIPE]. */
+enum class SwipePositionType {
+    /** The user manually selects the end position. */
+    USER_SELECTED,
+    /** The end position is the center of the detected condition. */
+    ON_DETECTED_CONDITION,
+}
+
+
+/** The types of swipe path for a [ActionType.SWIPE]. */
+enum class SwipeType {
+    /** Straight line from start to end. */
+    LINEAR,
+    /** Curved (quadratic bezier) path from start to end. */
+    CURVE,
+    /** Zigzag path crossing the swipe axis multiple times. */
+    ZIGZAG,
+    /** Overshoot the target then settle back. */
+    BOUNCE,
+}
+
 
 /** The list of supported system actions. */
 enum class SystemActionType {

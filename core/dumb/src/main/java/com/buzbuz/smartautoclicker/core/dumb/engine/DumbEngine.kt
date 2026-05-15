@@ -22,6 +22,7 @@ import com.buzbuz.smartautoclicker.core.base.Dumpable
 import com.buzbuz.smartautoclicker.core.base.addDumpTabulationLvl
 import com.buzbuz.smartautoclicker.core.dumb.domain.IDumbRepository
 import com.buzbuz.smartautoclicker.core.dumb.domain.model.DumbAction
+import com.buzbuz.smartautoclicker.core.dumb.domain.model.Repeatable
 import com.buzbuz.smartautoclicker.core.dumb.domain.model.DumbScenario
 import com.buzbuz.smartautoclicker.core.settings.SettingsRepository
 
@@ -142,10 +143,33 @@ class DumbEngine @Inject constructor(
     private fun startScenarioExecutionJob(dumbScenario: DumbScenario): Job? =
         processingScope?.launch {
             dumbScenario.repeat {
-                dumbScenario.dumbActions.forEach { dumbAction ->
-                    dumbActionExecutor.executeDumbAction(dumbAction, dumbScenario.randomize)
+                val pendingGestureActions = mutableListOf<DumbAction>()
+
+                suspend fun flushPendingGestureActions() {
+                    if (pendingGestureActions.isEmpty()) return
+
+                    dumbActionExecutor.executeDumbActions(pendingGestureActions.toList(), dumbScenario.randomize)
+                    pendingGestureActions.clear()
                 }
 
+                dumbScenario.dumbActions.forEach { dumbAction ->
+                    when {
+                        dumbAction is DumbAction.DumbPause -> {
+                            flushPendingGestureActions()
+                            dumbActionExecutor.executeDumbAction(dumbAction, dumbScenario.randomize)
+                        }
+
+                        dumbAction is Repeatable && dumbAction.isRepeatInfinite -> {
+                            flushPendingGestureActions()
+                            dumbActionExecutor.executeDumbAction(dumbAction, dumbScenario.randomize)
+                        }
+
+                        dumbAction is DumbAction.DumbClick || dumbAction is DumbAction.DumbSwipe ->
+                            pendingGestureActions.add(dumbAction)
+                    }
+                }
+
+                flushPendingGestureActions()
                 dumbActionExecutor.onScenarioLoopFinished()
             }
 

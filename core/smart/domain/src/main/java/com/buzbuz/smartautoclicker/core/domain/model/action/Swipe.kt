@@ -18,6 +18,8 @@ package com.buzbuz.smartautoclicker.core.domain.model.action
 
 import android.graphics.Point
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
+import com.buzbuz.smartautoclicker.core.database.entity.SwipePositionType as DbSwipePositionType
+import com.buzbuz.smartautoclicker.core.database.entity.SwipeType as DbSwipeType
 
 /**
  * Swipe action.
@@ -28,6 +30,7 @@ import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
  * @param swipeDuration the duration between the swipe start and end in milliseconds.
  * @param from the x position of the swipe start.
  * @param to the x position of the swipe end.
+ * @param swipeType the type of path drawn between from and to.
  */
 data class Swipe(
     override val id: Identifier,
@@ -37,13 +40,41 @@ data class Swipe(
     val swipeDuration: Long? = null,
     val from: Point? = null,
     val to: Point? = null,
+    val swipeType: SwipeType = SwipeType.LINEAR,
+    val toPositionType: PositionType = PositionType.USER_SELECTED,
+    val toConditionId: Identifier? = null,
+    val trackIndex: Int = DEFAULT_TRACK_INDEX,
 ) : Action() {
 
-    override fun isComplete(): Boolean =
-        super.isComplete() && swipeDuration != null && from != null&& to != null
+    enum class SwipeType {
+        LINEAR,
+        CURVE,
+        ZIGZAG,
+        BOUNCE;
+
+        fun toEntity(): DbSwipeType = DbSwipeType.valueOf(name)
+    }
+
+    enum class PositionType {
+        USER_SELECTED,
+        ON_DETECTED_CONDITION;
+
+        fun toEntity(): DbSwipePositionType = DbSwipePositionType.valueOf(name)
+    }
+
+    override fun isComplete(): Boolean {
+        if (!super.isComplete() || swipeDuration == null || from == null) return false
+        return when (toPositionType) {
+            PositionType.USER_SELECTED -> to != null
+            PositionType.ON_DETECTED_CONDITION -> true
+        }
+    }
 
     override fun hashCodeNoIds(): Int =
-        name.hashCode() + swipeDuration.hashCode() + from.hashCode() + to.hashCode()
+        name.hashCode() + swipeDuration.hashCode() + from.hashCode() + to.hashCode() +
+                swipeType.hashCode() + toPositionType.hashCode() + toConditionId.hashCode() + trackIndex.hashCode()
 
     override fun deepCopy(): Swipe = copy(name = "" + name)
 }
+
+private const val DEFAULT_TRACK_INDEX = 1

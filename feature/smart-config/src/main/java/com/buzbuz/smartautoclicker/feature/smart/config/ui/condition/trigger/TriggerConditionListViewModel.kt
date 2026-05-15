@@ -59,6 +59,8 @@ class TriggerConditionListViewModel @Inject constructor(
                 editionRepository.editedItemsBuilder.createNewOnBroadcastReceived(context)
             TriggerConditionTypeChoice.OnCounterReached ->
                 editionRepository.editedItemsBuilder.createNewOnCounterReached(context)
+            TriggerConditionTypeChoice.OnMotionDetected ->
+                editionRepository.editedItemsBuilder.createNewOnMotionDetected(context)
             TriggerConditionTypeChoice.OnTimerReached ->
                 editionRepository.editedItemsBuilder.createNewOnTimerReached(context)
         }

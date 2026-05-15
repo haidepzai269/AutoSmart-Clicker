@@ -27,6 +27,7 @@ import com.buzbuz.smartautoclicker.feature.dumb.config.data.getDumbConfigPrefere
 import com.buzbuz.smartautoclicker.feature.dumb.config.data.putClickPressDurationConfig
 import com.buzbuz.smartautoclicker.feature.dumb.config.data.putClickRepeatCountConfig
 import com.buzbuz.smartautoclicker.feature.dumb.config.data.putClickRepeatDelayConfig
+import com.buzbuz.smartautoclicker.feature.dumb.config.ui.actions.ActionTrackDropdownItem
 import dagger.hilt.android.qualifiers.ApplicationContext
 
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +63,9 @@ class DumbClickViewModel @Inject constructor(
     /** Tells if the press duration value is valid or not. */
     val pressDurationError: Flow<Boolean> = editedDumbClick
         .map { it.pressDurationMs <= 0 }
+
+    val trackItem: Flow<ActionTrackDropdownItem> = editedDumbClick
+        .map { ActionTrackDropdownItem.fromTrackIndex(it.trackIndex) }
 
     /** The number of times to repeat the action. */
     val repeatCount: Flow<String> = editedDumbClick
@@ -122,6 +126,10 @@ class DumbClickViewModel @Inject constructor(
     fun setPosition(position: Point?) {
         position ?: return
         _editedDumbClick.value = _editedDumbClick.value?.copy(position = position)
+    }
+
+    fun setTrack(trackItem: ActionTrackDropdownItem) {
+        _editedDumbClick.value = _editedDumbClick.value?.copy(trackIndex = trackItem.trackIndex)
     }
 
     fun saveLastConfig(context: Context) {

@@ -57,6 +57,7 @@ data class DumbActionEntity(
     @ColumnInfo(name = "press_duration") val pressDuration: Long? = null,
     @ColumnInfo(name = "x") val x: Int? = null,
     @ColumnInfo(name = "y") val y: Int? = null,
+    @ColumnInfo(name = "track_index") val trackIndex: Int? = 1,
 
     // ActionType.SWIPE
     @ColumnInfo(name = "swipe_duration") val swipeDuration: Long? = null,

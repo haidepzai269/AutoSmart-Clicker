@@ -62,6 +62,9 @@ private fun Click.toClickEntity(): ActionEntity =
         clickOnConditionId = clickOnConditionId?.databaseId,
         clickOffsetX = clickOffset?.x,
         clickOffsetY = clickOffset?.y,
+        clickOffsetRangeX = clickOffsetRandomRange?.x,
+        clickOffsetRangeY = clickOffsetRandomRange?.y,
+        trackIndex = trackIndex,
     )
 
 private fun Swipe.toSwipeEntity(): ActionEntity =
@@ -76,6 +79,10 @@ private fun Swipe.toSwipeEntity(): ActionEntity =
         fromY = from?.y,
         toX = to?.x,
         toY = to?.y,
+        swipeType = swipeType.toEntity(),
+        swipeToPositionType = toPositionType.toEntity(),
+        swipeToConditionId = toConditionId?.databaseId,
+        trackIndex = trackIndex,
     )
 
 private fun Pause.toPauseEntity(): ActionEntity =

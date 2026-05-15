@@ -130,6 +130,10 @@ class ConditionCopyModel @Inject constructor(
                                 item.uiCondition.condition.counterValue.hashCode() +
                                 item.uiCondition.condition.comparisonOperation.hashCode()
 
+                        is TriggerCondition.OnMotionDetected -> item.uiCondition.condition.name.hashCode() +
+                                item.uiCondition.condition.sensorType.hashCode() +
+                                item.uiCondition.condition.threshold.hashCode()
+
                         is TriggerCondition.OnTimerReached -> item.uiCondition.condition.name.hashCode() +
                                 item.uiCondition.condition.durationMs
                     }

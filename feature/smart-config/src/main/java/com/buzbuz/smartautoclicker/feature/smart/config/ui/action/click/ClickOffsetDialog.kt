@@ -17,6 +17,7 @@
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.action.click
 
 import android.graphics.Bitmap
+import android.graphics.Point
 import android.text.Editable
 import android.text.InputType
 import android.view.LayoutInflater
@@ -90,6 +91,26 @@ class ClickOffsetDialog : OverlayDialog(R.style.ScenarioConfigTheme) {
                 }
             }
 
+            fieldRangeX.apply {
+                textField.filters = viewModel.getOffsetRangeMaxBoundsX().let { xBounds ->
+                    arrayOf(MinMaxInputFilter(xBounds.first, xBounds.last))
+                }
+                setLabel(R.string.field_click_offset_range_x)
+                setOnTextChangedListener {
+                    it.getOffsetValue()?.let { rangeX -> viewModel.setClickOffsetRangeX(rangeX) }
+                }
+            }
+
+            fieldRangeY.apply {
+                textField.filters = viewModel.getOffsetRangeMaxBoundsY().let { yBounds ->
+                    arrayOf(MinMaxInputFilter(yBounds.first, yBounds.last))
+                }
+                setLabel(R.string.field_click_offset_range_y)
+                setOnTextChangedListener {
+                    it.getOffsetValue()?.let { rangeY -> viewModel.setClickOffsetRangeY(rangeY) }
+                }
+            }
+
             viewClickOffset.apply {
                 onOffsetChangedListener = { offset ->
                     viewModel.setClickOffset(offset.toPoint(), from = ClickOffsetUpdateType.VIEW)
@@ -104,8 +125,16 @@ class ClickOffsetDialog : OverlayDialog(R.style.ScenarioConfigTheme) {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.clickOffset.collect(::updateClickOffset) }
+                launch { viewModel.clickOffsetRange.collect(::updateClickOffsetRange) }
                 launch { viewModel.conditionImage.collect(::updateConditionImage) }
             }
+        }
+    }
+
+    private fun updateClickOffsetRange(range: Point) {
+        viewBinding.apply {
+            fieldRangeX.setText(range.x.toString(), InputType.TYPE_CLASS_NUMBER)
+            fieldRangeY.setText(range.y.toString(), InputType.TYPE_CLASS_NUMBER)
         }
     }
 

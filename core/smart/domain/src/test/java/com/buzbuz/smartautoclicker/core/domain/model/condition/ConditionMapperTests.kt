@@ -93,4 +93,20 @@ class ConditionMapperTests {
             ConditionTestsData.getNewTimerReachedConditionEntity(eventId = ConditionTestsData.CONDITION_EVENT_ID).toDomain()
         )
     }
+
+    @Test
+    fun triggerCondition_onMotionDetected_toEntity() {
+        assertEquals(
+            ConditionTestsData.getNewMotionDetectedConditionEntity(eventId = ConditionTestsData.CONDITION_EVENT_ID),
+            ConditionTestsData.getNewMotionDetectedCondition(eventId = ConditionTestsData.CONDITION_EVENT_ID).toEntity()
+        )
+    }
+
+    @Test
+    fun triggerCondition_onMotionDetected_toDomain() {
+        assertEquals(
+            ConditionTestsData.getNewMotionDetectedCondition(eventId = ConditionTestsData.CONDITION_EVENT_ID),
+            ConditionTestsData.getNewMotionDetectedConditionEntity(eventId = ConditionTestsData.CONDITION_EVENT_ID).toDomain()
+        )
+    }
 }

@@ -20,6 +20,7 @@ import android.graphics.Point
 
 import com.buzbuz.smartautoclicker.core.base.identifier.DATABASE_ID_INSERTION
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
+import com.buzbuz.smartautoclicker.core.common.actions.gesture.GESTURE_TRACK_DEFAULT
 import com.buzbuz.smartautoclicker.core.dumb.data.database.DumbActionEntity
 import com.buzbuz.smartautoclicker.core.dumb.data.database.DumbActionType
 
@@ -45,6 +46,7 @@ private fun DumbActionEntity.toDomainClick(asDomain: Boolean): DumbAction.DumbCl
         repeatCount = repeatCount!!,
         isRepeatInfinite = isRepeatInfinite!!,
         repeatDelayMs = repeatDelay!!,
+        trackIndex = trackIndex ?: GESTURE_TRACK_DEFAULT,
     )
 
 private fun DumbActionEntity.toDomainSwipe(asDomain: Boolean): DumbAction.DumbSwipe =
@@ -59,6 +61,7 @@ private fun DumbActionEntity.toDomainSwipe(asDomain: Boolean): DumbAction.DumbSw
         repeatCount = repeatCount!!,
         isRepeatInfinite = isRepeatInfinite!!,
         repeatDelayMs = repeatDelay!!,
+        trackIndex = trackIndex ?: GESTURE_TRACK_DEFAULT,
     )
 
 private fun DumbActionEntity.toDomainPause(asDomain: Boolean): DumbAction.DumbPause =
@@ -85,6 +88,7 @@ private fun DumbAction.DumbClick.toClickEntity(scenarioDbId: Long): DumbActionEn
         pressDuration = pressDurationMs,
         x = position.x,
         y = position.y,
+        trackIndex = trackIndex,
     )
 }
 
@@ -105,6 +109,7 @@ private fun DumbAction.DumbSwipe.toSwipeEntity(scenarioDbId: Long): DumbActionEn
         fromY = fromPosition.y,
         toX = toPosition.x,
         toY = toPosition.y,
+        trackIndex = trackIndex,
     )
 }
 

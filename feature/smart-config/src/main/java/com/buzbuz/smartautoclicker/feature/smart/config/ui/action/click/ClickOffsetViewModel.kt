@@ -79,6 +79,16 @@ class ClickOffsetViewModel @Inject constructor(
         else ClickOffsetState(user.offset, user.updateFrom)
     }
 
+    private val initialClickOffsetRange: Flow<Point> = configuredClick
+        .map { click -> click.clickOffsetRandomRange ?: Point(0, 0) }
+        .take(1)
+
+    private val userClickOffsetRange: MutableStateFlow<Point?> = MutableStateFlow(null)
+
+    val clickOffsetRange: Flow<Point> = combine(initialClickOffsetRange, userClickOffsetRange) { initial, user ->
+        user ?: initial
+    }
+
     val conditionImage: Flow<Bitmap?> = conditionToShow
         .map { imageCondition -> imageCondition?.let { bitmapRepository.getConditionBitmap(it) } }
 
@@ -91,6 +101,12 @@ class ClickOffsetViewModel @Inject constructor(
         displayConfigManager.displayConfig.let { displayConfig ->
             IntRange(-displayConfig.sizePx.y / 2, displayConfig.sizePx.y / 2)
         }
+
+    fun getOffsetRangeMaxBoundsX(): IntRange =
+        IntRange(0, displayConfigManager.displayConfig.sizePx.x / 2)
+
+    fun getOffsetRangeMaxBoundsY(): IntRange =
+        IntRange(0, displayConfigManager.displayConfig.sizePx.y / 2)
 
     fun setClickOffset(offset: Point, from: ClickOffsetUpdateType) {
         userClickOffset.value = ClickOffsetState(offset, from)
@@ -106,11 +122,26 @@ class ClickOffsetViewModel @Inject constructor(
         userClickOffset.value = ClickOffsetState(Point(currentOffset.x, offsetY), from)
     }
 
-    fun saveChanges() {
-        val clickOffset = userClickOffset.value?.offset ?: return
+    fun setClickOffsetRangeX(rangeX: Int) {
+        val current = userClickOffsetRange.value
+            ?: editionRepository.editionState.getEditedAction<Click>()?.clickOffsetRandomRange
+            ?: Point(0, 0)
+        userClickOffsetRange.value = Point(rangeX.coerceAtLeast(0), current.y)
+    }
 
+    fun setClickOffsetRangeY(rangeY: Int) {
+        val current = userClickOffsetRange.value
+            ?: editionRepository.editionState.getEditedAction<Click>()?.clickOffsetRandomRange
+            ?: Point(0, 0)
+        userClickOffsetRange.value = Point(current.x, rangeY.coerceAtLeast(0))
+    }
+
+    fun saveChanges() {
         editionRepository.editionState.getEditedAction<Click>()?.let { click ->
-            editionRepository.updateEditedAction(click.copy(clickOffset = clickOffset))
+            editionRepository.updateEditedAction(click.copy(
+                clickOffset = userClickOffset.value?.offset ?: click.clickOffset,
+                clickOffsetRandomRange = userClickOffsetRange.value ?: click.clickOffsetRandomRange,
+            ))
         }
     }
 

@@ -49,6 +49,10 @@
     <string name="item_broadcast_received_desc">Fulfilled when a Broadcast is received</string>
     <string name="item_broadcast_received_details">%1$s received</string>
 
+    <string name="item_motion_detected_title">On motion detected</string>
+    <string name="item_motion_detected_desc">Fulfilled when device motion exceeds a sensor threshold</string>
+    <string name="item_motion_detected_details">%1$s over %2$.1f</string>
+
     <string name="item_copy_title">Copy</string>
     <string name="item_copy_desc">Copy an existing Action from any Scenarios</string>
 
@@ -230,6 +234,18 @@
 
     <string name="dialog_title_broadcast_received">Broadcast received</string>
 
+    <!-- Dialog Condition motion detected ========================================================================== -->
+
+    <string name="dialog_title_motion_detected">Motion detected</string>
+
+    <string name="dropdown_motion_sensor_type_label">Sensor</string>
+    <string name="dropdown_motion_sensor_type_accelerometer">Accelerometer</string>
+    <string name="dropdown_motion_sensor_type_accelerometer_desc">Detect abrupt linear movement</string>
+    <string name="dropdown_motion_sensor_type_gyroscope">Gyroscope</string>
+    <string name="dropdown_motion_sensor_type_gyroscope_desc">Detect abrupt rotation</string>
+
+    <string name="field_motion_threshold_label">Threshold</string>
+
 
     <!-- Dialog Action Click ======================================================================================= -->
 
@@ -254,11 +270,34 @@
     <string name="field_click_offset_desc" translatable="false">X=%1$d Y=%2$d</string>
     <string name="field_click_offset_x" translatable="false">X</string>
     <string name="field_click_offset_y" translatable="false">Y</string>
+    <string name="field_click_offset_range_x">±X (px)</string>
+    <string name="field_click_offset_range_y">±Y (px)</string>
 
 
     <!-- Dialog Action Swipe ======================================================================================= -->
 
     <string name="dialog_title_swipe">Swipe</string>
+
+    <string name="dropdown_swipe_type_label">Swipe type</string>
+    <string name="dropdown_swipe_type_linear">Linear</string>
+    <string name="dropdown_swipe_type_curve">Curve</string>
+    <string name="dropdown_swipe_type_zigzag">Zigzag</string>
+    <string name="dropdown_swipe_type_bounce">Bounce</string>
+
+    <string name="dropdown_action_track_label">Track</string>
+    <string name="dropdown_action_track_1">Track 1</string>
+    <string name="dropdown_action_track_2">Track 2</string>
+    <string name="dropdown_action_track_3">Track 3</string>
+    <string name="dropdown_action_track_4">Track 4</string>
+
+    <string name="field_swipe_to_type_title">Swipe to</string>
+    <string name="field_swipe_to_type_desc_fixed">Fixed position</string>
+    <string name="field_swipe_to_type_desc_condition">Detected condition</string>
+    <string name="field_swipe_to_condition_title_or">Target condition (first detected)</string>
+    <string name="field_swipe_to_condition_desc_or">Event uses OR — any detected condition</string>
+    <string name="field_swipe_to_condition_title_and">Target condition</string>
+    <string name="field_swipe_to_condition_desc_not_found">No condition selected</string>
+    <string name="field_swipe_to_condition_desc">%1$s</string>
 
     <string name="field_swipe_positions_title">Swipe positions</string>
     <string name="field_swipe_positions_desc">Swipe from %1$d, %2$d to %3$d, %4$d</string>

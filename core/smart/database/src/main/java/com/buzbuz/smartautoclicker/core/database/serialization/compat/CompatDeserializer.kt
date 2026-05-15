@@ -54,6 +54,7 @@ import com.buzbuz.smartautoclicker.core.database.serialization.Deserializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 internal open class CompatDeserializer : Deserializer {
 
@@ -245,6 +246,7 @@ internal open class CompatDeserializer : Deserializer {
             ConditionType.ON_BROADCAST_RECEIVED -> deserializeConditionBroadcastReceived(jsonCondition)
             ConditionType.ON_COUNTER_REACHED -> deserializeConditionCounterReached(jsonCondition)
             ConditionType.ON_IMAGE_DETECTED -> deserializeConditionImageDetected(jsonCondition)
+            ConditionType.ON_MOTION_DETECTED -> deserializeConditionMotionDetected(jsonCondition)
             ConditionType.ON_TIMER_REACHED -> deserializeConditionTimerReached(jsonCondition)
             null -> null
         }
@@ -341,6 +343,24 @@ internal open class CompatDeserializer : Deserializer {
             type = ConditionType.ON_TIMER_REACHED,
             timerValueMs = timerValueMs,
             restartWhenReached = restartWhenReached,
+        )
+    }
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+    open fun deserializeConditionMotionDetected(jsonCondition: JsonObject): ConditionEntity? {
+        val id = jsonCondition.getLong("id", true) ?: return null
+        val eventId = jsonCondition.getLong("eventId", true) ?: return null
+        val motionSensorType = jsonCondition.getString("motionSensorType") ?: return null
+        val motionThreshold = jsonCondition["motionThreshold"]?.jsonPrimitive?.content?.toFloatOrNull() ?: return null
+
+        return ConditionEntity(
+            id = id,
+            eventId = eventId,
+            name = jsonCondition.getString("name") ?: "",
+            priority = 0,
+            type = ConditionType.ON_MOTION_DETECTED,
+            motionSensorType = motionSensorType,
+            motionThreshold = motionThreshold,
         )
     }
 

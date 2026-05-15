@@ -52,11 +52,14 @@ import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.Posi
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setDescription
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnClickListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setTitle
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setItems
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setSelectedItem
 import com.buzbuz.smartautoclicker.core.ui.utils.MinMaxInputFilter
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ClickDescription
 import com.buzbuz.smartautoclicker.feature.dumb.config.R
 import com.buzbuz.smartautoclicker.feature.dumb.config.databinding.DialogConfigDumbActionClickBinding
 import com.buzbuz.smartautoclicker.feature.dumb.config.di.DumbConfigViewModelsEntryPoint
+import com.buzbuz.smartautoclicker.feature.dumb.config.ui.actions.ActionTrackDropdownItem
 
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
@@ -138,6 +141,12 @@ class DumbClickDialog(
             }
             hideSoftInputOnFocusLoss(fieldRepeatDelay.textField)
 
+            fieldTrack.setItems(
+                label = context.getString(R.string.dropdown_action_track_label),
+                items = ActionTrackDropdownItem.items,
+                onItemSelected = viewModel::setTrack,
+            )
+
             fieldSelectionPosition.apply {
                 setTitle(context.getString(R.string.field_click_position_title))
                 setOnClickListener { debounceUserInteraction { onPositionCardClicked() } }
@@ -160,6 +169,7 @@ class DumbClickDialog(
                 launch { viewModel.repeatInfiniteState.collect(viewBinding.fieldRepeat::setChecked) }
                 launch { viewModel.repeatDelay.collect(::updateDumbClickRepeatDelay) }
                 launch { viewModel.repeatDelayError.collect(viewBinding.fieldRepeatDelay::setError)}
+                launch { viewModel.trackItem.collect(viewBinding.fieldTrack::setSelectedItem) }
                 launch { viewModel.clickPositionText.collect(::updateFieldPosition) }
             }
         }

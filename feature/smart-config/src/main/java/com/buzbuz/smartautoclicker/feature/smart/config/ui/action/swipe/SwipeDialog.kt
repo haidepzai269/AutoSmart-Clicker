@@ -42,14 +42,26 @@ import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogConfig
 import com.buzbuz.smartautoclicker.core.common.overlays.base.viewModels
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.OverlayDialog
 import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.PositionSelectorMenu
+import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
+import com.buzbuz.smartautoclicker.core.ui.bindings.buttons.MultiStateButtonConfig
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.DialogNavigationButton
+import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setButtonConfig
+import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setChecked
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setDescription
+import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setEnabled
+import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setIconBitmap
+import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnCheckedListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnClickListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setTitle
+import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setupDescriptions
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setItems
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setSelectedItem
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.SwipeDescription
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.OnActionConfigCompleteListener
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.ActionTrackDropdownItem
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showCloseWithoutSavingDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.image.ImageConditionSelectionDialog
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 import kotlinx.coroutines.launch
@@ -101,9 +113,40 @@ class SwipeDialog(
             }
             hideSoftInputOnFocusLoss(fieldSwipeDuration.textField)
 
+            fieldSwipeType.setItems(
+                label = context.getString(R.string.dropdown_swipe_type_label),
+                items = SwipeTypeDropdownItem.items,
+                onItemSelected = viewModel::setSwipeType,
+            )
+
+            fieldTrack.setItems(
+                label = context.getString(R.string.dropdown_action_track_label),
+                items = ActionTrackDropdownItem.items,
+                onItemSelected = viewModel::setTrack,
+            )
+
             fieldSelectionSwipePosition.apply {
                 setTitle(context.getString(R.string.field_swipe_positions_title))
                 setOnClickListener { debounceUserInteraction { showPositionSelector() } }
+            }
+
+            fieldSwipeToType.apply {
+                setTitle(context.getString(R.string.field_swipe_to_type_title))
+                setupDescriptions(listOf(
+                    context.getString(R.string.field_swipe_to_type_desc_fixed),
+                    context.getString(R.string.field_swipe_to_type_desc_condition),
+                ))
+                setButtonConfig(MultiStateButtonConfig(
+                    icons = listOf(R.drawable.ic_click_on_condition, R.drawable.ic_condition),
+                    singleSelection = true,
+                    selectionRequired = true,
+                ))
+                setOnCheckedListener { checkedId ->
+                    viewModel.setToPositionType(
+                        if (checkedId == 0) Swipe.PositionType.USER_SELECTED
+                        else Swipe.PositionType.ON_DETECTED_CONDITION
+                    )
+                }
             }
         }
 
@@ -122,7 +165,10 @@ class SwipeDialog(
                 launch { viewModel.nameError.collect(viewBinding.fieldName::setError)}
                 launch { viewModel.swipeDuration.collect(::updateSwipeDuration) }
                 launch { viewModel.swipeDurationError.collect(viewBinding.fieldSwipeDuration::setError)}
+                launch { viewModel.swipeTypeItem.collect(viewBinding.fieldSwipeType::setSelectedItem) }
+                launch { viewModel.trackItem.collect(viewBinding.fieldTrack::setSelectedItem) }
                 launch { viewModel.positions.collect(::updateSwipePositionsField) }
+                launch { viewModel.toPositionStateUi.collect(::updateToPositionUiState) }
                 launch { viewModel.isValidAction.collect(::updateSaveButton) }
             }
         }
@@ -174,9 +220,41 @@ class SwipeDialog(
         )
     }
 
+    private fun updateToPositionUiState(state: SwipeToPositionUiState?) {
+        state ?: return
+        viewBinding.apply {
+            fieldSwipeToType.root.visibility = if (state.isTypeFieldVisible) android.view.View.VISIBLE else android.view.View.GONE
+            val checkIndex = if (state.positionType == Swipe.PositionType.USER_SELECTED) 0 else 1
+            fieldSwipeToType.setChecked(checkIndex)
+            fieldSwipeToType.setDescription(checkIndex)
+
+            fieldToConditionSelection.apply {
+                root.visibility = if (state.isSelectorVisible) android.view.View.VISIBLE else android.view.View.GONE
+                setTitle(state.selectorTitle)
+                setDescription(state.selectorDescription)
+                setEnabled(state.isSelectorEnabled)
+                setIconBitmap(state.selectorBitmap)
+                setOnClickListener {
+                    if (state.isSelectorEnabled) debounceUserInteraction { showConditionSelector() }
+                }
+            }
+        }
+    }
+
     private fun updateSaveButton(isValidCondition: Boolean) {
         viewBinding.layoutTopBar.setButtonEnabledState(DialogNavigationButton.SAVE, isValidCondition)
     }
+
+    private fun showConditionSelector() =
+        overlayManager.navigateTo(
+            context = context,
+            newOverlay = ImageConditionSelectionDialog(
+                conditionList = viewModel.availableConditions.value,
+                bitmapProvider = viewModel::getConditionBitmap,
+                onConditionSelected = viewModel::setConditionToSwipeTo,
+            ),
+            hideCurrent = false,
+        )
 
     private fun showPositionSelector() {
         viewModel.getEditedSwipe()?.let { swipe ->

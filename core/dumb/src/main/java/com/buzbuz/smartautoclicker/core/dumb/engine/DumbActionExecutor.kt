@@ -26,6 +26,7 @@ import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.buildSingleStroke
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.line
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.moveTo
+import com.buzbuz.smartautoclicker.core.common.actions.gesture.ParallelGestureBatchBuilder
 import com.buzbuz.smartautoclicker.core.common.actions.utils.getPauseDurationMs
 import com.buzbuz.smartautoclicker.core.dumb.domain.model.DumbAction
 import com.buzbuz.smartautoclicker.core.dumb.domain.model.Repeatable
@@ -75,34 +76,109 @@ class DumbActionExecutor @Inject constructor(
         }
     }
 
-    private suspend fun executeDumbClick(dumbClick: DumbAction.DumbClick) {
-        val clickGesture = GestureDescription.Builder().buildSingleStroke(
-            path = Path().apply { moveTo(dumbClick.position, random) },
-            durationMs = dumbClick.pressDurationMs,
-            random = random,
-        )
+    suspend fun executeDumbActions(actions: List<DumbAction>, randomize: Boolean) {
+        if (actions.isEmpty()) return
 
-        executeRepeatableGesture(clickGesture, dumbClick)
+        this.randomize = randomize
+        val gestureBatchBuilder = ParallelGestureBatchBuilder(random)
+
+        actions.forEach { action ->
+            when (action) {
+                is DumbAction.DumbClick -> enqueueDumbClick(action, gestureBatchBuilder)
+                is DumbAction.DumbSwipe -> enqueueDumbSwipe(action, gestureBatchBuilder)
+                is DumbAction.DumbPause -> Unit
+            }
+        }
+
+        flushGestureBatch(gestureBatchBuilder)
+    }
+
+    private suspend fun executeDumbClick(dumbClick: DumbAction.DumbClick) {
+        if (dumbClick.isRepeatInfinite) {
+            val clickGesture = GestureDescription.Builder().buildSingleStroke(
+                path = Path().apply { moveTo(dumbClick.position, random) },
+                durationMs = dumbClick.pressDurationMs,
+                random = random,
+            )
+
+            executeRepeatableGesture(clickGesture, dumbClick)
+            return
+        }
+
+        executeDumbActions(listOf(dumbClick), randomize)
     }
 
     private suspend fun executeDumbSwipe(dumbSwipe: DumbAction.DumbSwipe) {
-        val swipeGesture = GestureDescription.Builder().buildSingleStroke(
-            path = Path().apply {
+        if (dumbSwipe.isRepeatInfinite) {
+            val swipeGesture = GestureDescription.Builder().buildSingleStroke(
+                path = Path().apply {
+                    line(
+                        from = dumbSwipe.fromPosition,
+                        to = dumbSwipe.toPosition,
+                        random = random,
+                    )
+                },
+                durationMs = dumbSwipe.swipeDurationMs,
+                random = random,
+            )
+
+            executeRepeatableGesture(swipeGesture, dumbSwipe)
+            return
+        }
+
+        executeDumbActions(listOf(dumbSwipe), randomize)
+    }
+
+    private suspend fun executeDumbPause(dumbPause: DumbAction.DumbPause) {
+        delay(dumbPause.pauseDurationMs.getPauseDurationMs(random))
+    }
+
+    private suspend fun enqueueDumbClick(
+        dumbClick: DumbAction.DumbClick,
+        gestureBatchBuilder: ParallelGestureBatchBuilder,
+    ) {
+        repeat(dumbClick.repeatCount) {
+            val clickPath = Path().apply { moveTo(dumbClick.position, random) }
+
+            while (!gestureBatchBuilder.addGesture(dumbClick.trackIndex, clickPath, dumbClick.pressDurationMs)) {
+                flushGestureBatch(gestureBatchBuilder)
+            }
+
+            gestureBatchBuilder.addDelay(dumbClick.trackIndex, dumbClick.repeatDelayMs)
+        }
+    }
+
+    private suspend fun enqueueDumbSwipe(
+        dumbSwipe: DumbAction.DumbSwipe,
+        gestureBatchBuilder: ParallelGestureBatchBuilder,
+    ) {
+        repeat(dumbSwipe.repeatCount) {
+            val swipePath = Path().apply {
                 line(
                     from = dumbSwipe.fromPosition,
                     to = dumbSwipe.toPosition,
                     random = random,
                 )
-            },
-            durationMs = dumbSwipe.swipeDurationMs,
-            random = random,
-        )
+            }
 
-        executeRepeatableGesture(swipeGesture, dumbSwipe)
+            while (!gestureBatchBuilder.addGesture(dumbSwipe.trackIndex, swipePath, dumbSwipe.swipeDurationMs)) {
+                flushGestureBatch(gestureBatchBuilder)
+            }
+
+            gestureBatchBuilder.addDelay(dumbSwipe.trackIndex, dumbSwipe.repeatDelayMs)
+        }
     }
 
-    private suspend fun executeDumbPause(dumbPause: DumbAction.DumbPause) {
-        delay(dumbPause.pauseDurationMs.getPauseDurationMs(random))
+    private suspend fun flushGestureBatch(gestureBatchBuilder: ParallelGestureBatchBuilder) {
+        val pendingGestureBatch = gestureBatchBuilder.build() ?: return
+
+        withContext(Dispatchers.Main) {
+            androidExecutor.dispatchGesture(pendingGestureBatch.gesture)
+        }
+
+        if (pendingGestureBatch.tailDelayMs > 0L) {
+            delay(pendingGestureBatch.tailDelayMs)
+        }
     }
 
     private suspend fun executeRepeatableGesture(gesture: GestureDescription, repeatable: Repeatable) {
