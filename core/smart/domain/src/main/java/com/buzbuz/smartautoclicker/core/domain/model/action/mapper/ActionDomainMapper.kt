@@ -2,6 +2,7 @@ package com.buzbuz.smartautoclicker.core.domain.model.action.mapper
 
 import android.content.ComponentName
 import android.graphics.Point
+import android.graphics.Rect
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.database.entity.ActionType
 import com.buzbuz.smartautoclicker.core.database.entity.ChangeCounterOperationType
@@ -9,6 +10,7 @@ import com.buzbuz.smartautoclicker.core.database.entity.ClickPositionType
 import com.buzbuz.smartautoclicker.core.database.entity.CompleteActionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.EventToggleType
 import com.buzbuz.smartautoclicker.core.database.entity.NotificationMessageType
+import com.buzbuz.smartautoclicker.core.database.entity.ZoneType
 import com.buzbuz.smartautoclicker.core.database.entity.SwipePositionType as DbSwipePositionType
 import com.buzbuz.smartautoclicker.core.database.entity.SwipeType as DbSwipeType
 import com.buzbuz.smartautoclicker.core.database.entity.SystemActionType
@@ -19,6 +21,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
+import com.buzbuz.smartautoclicker.core.domain.model.action.RandomZone
 import com.buzbuz.smartautoclicker.core.domain.model.action.SetText
 import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
 import com.buzbuz.smartautoclicker.core.domain.model.action.SystemAction
@@ -54,6 +57,10 @@ private fun CompleteActionEntity.toDomainClick(cleanIds: Boolean = false) = Clic
     clickOffsetRandomRange =
         if (action.clickOffsetRangeX != null && action.clickOffsetRangeY != null) Point(action.clickOffsetRangeX!!, action.clickOffsetRangeY!!)
         else null,
+    clickZone = buildRandomZone(
+        action.clickZoneType, action.clickZoneLeft, action.clickZoneTop,
+        action.clickZoneRight, action.clickZoneBottom, action.clickZoneVertices,
+    ),
     trackIndex = action.trackIndex ?: DEFAULT_TRACK_INDEX,
 )
 
@@ -68,6 +75,14 @@ private fun CompleteActionEntity.toDomainSwipe(cleanIds: Boolean = false) = Swip
     swipeType = action.swipeType?.toDomainSwipeType() ?: Swipe.SwipeType.LINEAR,
     toPositionType = action.swipeToPositionType?.toDomainSwipePositionType() ?: Swipe.PositionType.USER_SELECTED,
     toConditionId = action.swipeToConditionId?.let { Identifier(id = it, asTemporary = cleanIds) },
+    fromZone = buildRandomZone(
+        action.swipeFromZoneType, action.swipeFromZoneLeft, action.swipeFromZoneTop,
+        action.swipeFromZoneRight, action.swipeFromZoneBottom, action.swipeFromZoneVertices,
+    ),
+    toZone = buildRandomZone(
+        action.swipeToZoneType, action.swipeToZoneLeft, action.swipeToZoneTop,
+        action.swipeToZoneRight, action.swipeToZoneBottom, action.swipeToZoneVertices,
+    ),
     trackIndex = action.trackIndex ?: DEFAULT_TRACK_INDEX,
 )
 
@@ -171,5 +186,25 @@ private fun String?.toComponentName(): ComponentName? = this?.let {
 
 private fun getPositionIfValid(x: Int?, y: Int?): Point? =
     if (x != null && y != null) Point(x, y) else null
+
+private fun buildRandomZone(
+    type: ZoneType?,
+    left: Int?, top: Int?, right: Int?, bottom: Int?,
+    verticesStr: String?,
+): RandomZone? {
+    if (type == null || type == ZoneType.NONE) return null
+    if (left == null || top == null || right == null || bottom == null) return null
+    val bounds = Rect(left, top, right, bottom)
+    return when (type) {
+        ZoneType.RECTANGLE -> RandomZone.Rectangle(bounds)
+        ZoneType.ELLIPSE -> RandomZone.Ellipse(bounds)
+        ZoneType.FREEFORM -> {
+            val vertices = verticesStr?.let { RandomZone.deserializeVertices(it) } ?: return null
+            if (vertices.size < 3) return null
+            RandomZone.Freeform(vertices, bounds)
+        }
+        ZoneType.NONE -> null
+    }
+}
 
 private const val DEFAULT_TRACK_INDEX = 1

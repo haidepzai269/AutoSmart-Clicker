@@ -43,6 +43,8 @@ data class Swipe(
     val swipeType: SwipeType = SwipeType.LINEAR,
     val toPositionType: PositionType = PositionType.USER_SELECTED,
     val toConditionId: Identifier? = null,
+    val fromZone: RandomZone? = null,
+    val toZone: RandomZone? = null,
     val trackIndex: Int = DEFAULT_TRACK_INDEX,
 ) : Action() {
 
@@ -63,16 +65,18 @@ data class Swipe(
     }
 
     override fun isComplete(): Boolean {
-        if (!super.isComplete() || swipeDuration == null || from == null) return false
+        if (!super.isComplete() || swipeDuration == null) return false
+        if (from == null && fromZone == null) return false
         return when (toPositionType) {
-            PositionType.USER_SELECTED -> to != null
+            PositionType.USER_SELECTED -> to != null || toZone != null
             PositionType.ON_DETECTED_CONDITION -> true
         }
     }
 
     override fun hashCodeNoIds(): Int =
         name.hashCode() + swipeDuration.hashCode() + from.hashCode() + to.hashCode() +
-                swipeType.hashCode() + toPositionType.hashCode() + toConditionId.hashCode() + trackIndex.hashCode()
+                swipeType.hashCode() + toPositionType.hashCode() + toConditionId.hashCode() +
+                fromZone.hashCode() + toZone.hashCode() + trackIndex.hashCode()
 
     override fun deepCopy(): Swipe = copy(name = "" + name)
 }

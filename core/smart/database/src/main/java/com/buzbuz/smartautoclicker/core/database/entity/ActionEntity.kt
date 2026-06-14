@@ -131,6 +131,14 @@ data class ActionEntity(
     @ColumnInfo(name = "click_offset_range_y") val clickOffsetRangeY: Int? = null,
     @ColumnInfo(name = "track_index") val trackIndex: Int? = 1,
 
+    // ActionType.CLICK — Random zone
+    @ColumnInfo(name = "click_zone_type") val clickZoneType: ZoneType? = null,
+    @ColumnInfo(name = "click_zone_left") val clickZoneLeft: Int? = null,
+    @ColumnInfo(name = "click_zone_top") val clickZoneTop: Int? = null,
+    @ColumnInfo(name = "click_zone_right") val clickZoneRight: Int? = null,
+    @ColumnInfo(name = "click_zone_bottom") val clickZoneBottom: Int? = null,
+    @ColumnInfo(name = "click_zone_vertices") val clickZoneVertices: String? = null,
+
     // ActionType.SWIPE
     @ColumnInfo(name = "fromX") val fromX: Int? = null,
     @ColumnInfo(name = "fromY") val fromY: Int? = null,
@@ -140,6 +148,20 @@ data class ActionEntity(
     @ColumnInfo(name = "swipe_type") val swipeType: SwipeType? = null,
     @ColumnInfo(name = "swipe_to_position_type") val swipeToPositionType: SwipePositionType? = null,
     @ColumnInfo(name = "swipe_to_condition_id") val swipeToConditionId: Long? = null,
+
+    // ActionType.SWIPE — Random zones for from/to
+    @ColumnInfo(name = "swipe_from_zone_type") val swipeFromZoneType: ZoneType? = null,
+    @ColumnInfo(name = "swipe_from_zone_left") val swipeFromZoneLeft: Int? = null,
+    @ColumnInfo(name = "swipe_from_zone_top") val swipeFromZoneTop: Int? = null,
+    @ColumnInfo(name = "swipe_from_zone_right") val swipeFromZoneRight: Int? = null,
+    @ColumnInfo(name = "swipe_from_zone_bottom") val swipeFromZoneBottom: Int? = null,
+    @ColumnInfo(name = "swipe_from_zone_vertices") val swipeFromZoneVertices: String? = null,
+    @ColumnInfo(name = "swipe_to_zone_type") val swipeToZoneType: ZoneType? = null,
+    @ColumnInfo(name = "swipe_to_zone_left") val swipeToZoneLeft: Int? = null,
+    @ColumnInfo(name = "swipe_to_zone_top") val swipeToZoneTop: Int? = null,
+    @ColumnInfo(name = "swipe_to_zone_right") val swipeToZoneRight: Int? = null,
+    @ColumnInfo(name = "swipe_to_zone_bottom") val swipeToZoneBottom: Int? = null,
+    @ColumnInfo(name = "swipe_to_zone_vertices") val swipeToZoneVertices: String? = null,
 
     // ActionType.PAUSE
     @ColumnInfo(name = "pauseDuration") val pauseDuration: Long? = null,

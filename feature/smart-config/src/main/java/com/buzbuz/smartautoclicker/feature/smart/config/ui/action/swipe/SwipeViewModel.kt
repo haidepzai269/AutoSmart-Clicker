@@ -41,6 +41,9 @@ import com.buzbuz.smartautoclicker.feature.smart.config.utils.getEventConfigPref
 import com.buzbuz.smartautoclicker.feature.smart.config.utils.getImageConditionBitmap
 import com.buzbuz.smartautoclicker.feature.smart.config.utils.putSwipeDurationConfig
 
+import com.buzbuz.smartautoclicker.core.domain.model.action.RandomZone
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.getZoneDescription
+
 import dagger.hilt.android.qualifiers.ApplicationContext
 
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +54,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
@@ -58,6 +62,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @OptIn(FlowPreview::class)
@@ -71,6 +76,18 @@ class SwipeViewModel @Inject constructor(
     private val configuredSwipe = editionRepository.editionState.editedActionState
         .mapNotNull { action -> action.value }
         .filterIsInstance<Swipe>()
+
+    private val _isFromZoneMode = MutableStateFlow(false)
+    private val _isToZoneMode = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            configuredSwipe.take(1).collect { swipe ->
+                _isFromZoneMode.value = swipe.fromZone != null
+                _isToZoneMode.value = swipe.toZone != null
+            }
+        }
+    }
 
     private val editedActionHasChanged: StateFlow<Boolean> =
         editionRepository.editionState.editedActionState
@@ -164,6 +181,35 @@ class SwipeViewModel @Inject constructor(
             }
         }.flowOn(Dispatchers.IO).distinctUntilChanged()
 
+    val fromPositionUi: Flow<SwipeFromPositionUiState> =
+        combine(configuredSwipe, _isFromZoneMode, _isToZoneMode) { swipe, isFromZone, isToZone ->
+            SwipeFromPositionUiState(
+                isFromZoneMode = isFromZone,
+                fromSelectorTitle = if (isFromZone) context.getString(R.string.field_swipe_from_zone_title)
+                                    else context.getString(R.string.field_swipe_positions_title),
+                fromSelectorDescription = if (isFromZone) {
+                    context.getZoneDescription(swipe.fromZone)
+                } else {
+                    val from = swipe.from
+                    val to = swipe.to
+                    if (from != null && to != null) context.getString(R.string.field_swipe_positions_desc, from.x, from.y, to.x, to.y)
+                    else context.getString(R.string.generic_select_the_position)
+                },
+                isToModeVisible = isFromZone && swipe.toPositionType == Swipe.PositionType.USER_SELECTED,
+                isToZoneMode = isToZone,
+                isToSelectorVisible = isFromZone && swipe.toPositionType == Swipe.PositionType.USER_SELECTED,
+                toSelectorTitle = if (isToZone) context.getString(R.string.field_swipe_to_zone_title)
+                                  else context.getString(R.string.field_swipe_to_position_title),
+                toSelectorDescription = if (isToZone) {
+                    context.getZoneDescription(swipe.toZone)
+                } else {
+                    val to = swipe.to
+                    if (to != null) context.getString(R.string.field_swipe_to_position_desc, to.x, to.y)
+                    else context.getString(R.string.generic_select_the_position)
+                },
+            )
+        }.flowOn(Dispatchers.IO).distinctUntilChanged()
+
     /** The start and end positions of the swipe. */
     val positions: Flow<Pair<Point, Point>?> = configuredSwipe
         .map { swipe ->
@@ -232,6 +278,46 @@ class SwipeViewModel @Inject constructor(
         }
     }
 
+    fun setFromPositionMode(isZone: Boolean) {
+        _isFromZoneMode.value = isZone
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
+            if (isZone) {
+                editionRepository.updateEditedAction(swipe.copy(from = null))
+            } else {
+                editionRepository.updateEditedAction(swipe.copy(fromZone = null))
+            }
+        }
+    }
+
+    fun setToPositionMode(isZone: Boolean) {
+        _isToZoneMode.value = isZone
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
+            if (isZone) {
+                editionRepository.updateEditedAction(swipe.copy(to = null))
+            } else {
+                editionRepository.updateEditedAction(swipe.copy(toZone = null))
+            }
+        }
+    }
+
+    fun setFromZone(zone: RandomZone) {
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
+            editionRepository.updateEditedAction(swipe.copy(fromZone = zone, from = null))
+        }
+    }
+
+    fun setToZone(zone: RandomZone) {
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
+            editionRepository.updateEditedAction(swipe.copy(toZone = zone, to = null))
+        }
+    }
+
+    fun setToPosition(position: Point) {
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
+            editionRepository.updateEditedAction(swipe.copy(to = position))
+        }
+    }
+
     fun setConditionToSwipeTo(condition: ImageCondition) {
         editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
             editionRepository.updateEditedAction(swipe.copy(toConditionId = condition.id))
@@ -256,4 +342,15 @@ data class SwipeToPositionUiState(
     val selectorTitle: String,
     val selectorDescription: String?,
     val selectorBitmap: Bitmap? = null,
+)
+
+data class SwipeFromPositionUiState(
+    val isFromZoneMode: Boolean,
+    val fromSelectorTitle: String,
+    val fromSelectorDescription: String?,
+    val isToModeVisible: Boolean,
+    val isToZoneMode: Boolean,
+    val isToSelectorVisible: Boolean,
+    val toSelectorTitle: String,
+    val toSelectorDescription: String?,
 )

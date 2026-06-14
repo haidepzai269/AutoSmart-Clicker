@@ -195,3 +195,16 @@ enum class SystemActionType {
     /** Open recent apps screen. */
     RECENT_APPS,
 }
+
+
+/** The types of random zone shapes for click/swipe actions. */
+enum class ZoneType {
+    /** No zone — use fixed point position. */
+    NONE,
+    /** Rectangular zone. */
+    RECTANGLE,
+    /** Elliptical zone. */
+    ELLIPSE,
+    /** Freeform polygon zone defined by vertices. */
+    FREEFORM,
+}

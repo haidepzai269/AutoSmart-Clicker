@@ -273,6 +273,15 @@
     <string name="field_click_offset_range_x">±X (px)</string>
     <string name="field_click_offset_range_y">±Y (px)</string>
 
+    <string name="field_position_mode_title">Position mode</string>
+    <string name="field_position_mode_desc_fixed">Fixed position</string>
+    <string name="field_position_mode_desc_zone">Random zone</string>
+    <string name="field_click_zone_title">Click zone</string>
+    <string name="field_zone_desc_none">Draw a zone on screen</string>
+    <string name="field_zone_desc_rect">Rectangle zone (%1$d×%2$d)</string>
+    <string name="field_zone_desc_ellipse">Ellipse zone (%1$d×%2$d)</string>
+    <string name="field_zone_desc_freeform">Freeform zone (%1$d pts)</string>
+
 
     <!-- Dialog Action Swipe ======================================================================================= -->
 
@@ -301,6 +310,10 @@
 
     <string name="field_swipe_positions_title">Swipe positions</string>
     <string name="field_swipe_positions_desc">Swipe from %1$d, %2$d to %3$d, %4$d</string>
+    <string name="field_swipe_from_zone_title">From zone</string>
+    <string name="field_swipe_to_zone_title">To zone</string>
+    <string name="field_swipe_to_position_title">To position</string>
+    <string name="field_swipe_to_position_desc">Position %1$d, %2$d</string>
 
 
     <!-- Dialog Action Pause ======================================================================================= -->
@@ -448,6 +461,19 @@
 
     <string name="error_dialog_message_scenario_saving">Your scenario can\'t be saved due to an internal error.\nDo you want to modify it or cancel all your modifications ?</string>
     <string name="error_dialog_message_error_native_lib">Klick\'r is incorrectly installed and can\'t start the detection.\n\nIf you have installed it from a legitimate application store, please contact us on GitHub, as it will help us fix this issue.</string>
+
+
+    <!-- Multi-Track Wizard ========================================================================================= -->
+
+    <string name="dialog_title_multi_track_wizard">Multi-Track Wizard</string>
+    <string name="field_wizard_name_prefix">Name prefix</string>
+    <string name="dropdown_track_count_label">Number of tracks</string>
+    <string name="dropdown_track_count_2">2 Tracks</string>
+    <string name="dropdown_track_count_3">3 Tracks</string>
+    <string name="dropdown_track_count_4">4 Tracks</string>
+    <string name="dropdown_wizard_action_click">Click</string>
+    <string name="dropdown_wizard_action_swipe">Swipe</string>
+    <string name="dropdown_wizard_track_label">Track %1$d action</string>
 
 
     <!-- Content description ======================================================================================= -->

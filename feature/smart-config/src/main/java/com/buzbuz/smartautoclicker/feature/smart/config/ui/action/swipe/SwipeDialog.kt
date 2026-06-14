@@ -42,6 +42,7 @@ import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogConfig
 import com.buzbuz.smartautoclicker.core.common.overlays.base.viewModels
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.OverlayDialog
 import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.PositionSelectorMenu
+import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.ZoneSelectorMenu
 import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
 import com.buzbuz.smartautoclicker.core.ui.bindings.buttons.MultiStateButtonConfig
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.DialogNavigationButton
@@ -56,10 +57,13 @@ import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setTitle
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setupDescriptions
 import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setItems
 import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setSelectedItem
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ClickDescription
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.SwipeDescription
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.OnActionConfigCompleteListener
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.ActionTrackDropdownItem
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.toRandomZone
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.toZoneResult
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showCloseWithoutSavingDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.image.ImageConditionSelectionDialog
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -125,9 +129,41 @@ class SwipeDialog(
                 onItemSelected = viewModel::setTrack,
             )
 
+            fieldSwipeFromMode.apply {
+                setTitle(context.getString(R.string.field_position_mode_title))
+                setupDescriptions(listOf(
+                    context.getString(R.string.field_position_mode_desc_fixed),
+                    context.getString(R.string.field_position_mode_desc_zone),
+                ))
+                setButtonConfig(MultiStateButtonConfig(
+                    icons = listOf(R.drawable.ic_click_on_condition, R.drawable.ic_detect_in_area),
+                    singleSelection = true,
+                    selectionRequired = true,
+                ))
+                setOnCheckedListener { checkedId ->
+                    viewModel.setFromPositionMode(isZone = checkedId == 1)
+                }
+            }
+
             fieldSelectionSwipePosition.apply {
                 setTitle(context.getString(R.string.field_swipe_positions_title))
                 setOnClickListener { debounceUserInteraction { showPositionSelector() } }
+            }
+
+            fieldSwipeToPosMode.apply {
+                setTitle(context.getString(R.string.field_position_mode_title))
+                setupDescriptions(listOf(
+                    context.getString(R.string.field_position_mode_desc_fixed),
+                    context.getString(R.string.field_position_mode_desc_zone),
+                ))
+                setButtonConfig(MultiStateButtonConfig(
+                    icons = listOf(R.drawable.ic_click_on_condition, R.drawable.ic_detect_in_area),
+                    singleSelection = true,
+                    selectionRequired = true,
+                ))
+                setOnCheckedListener { checkedId ->
+                    viewModel.setToPositionMode(isZone = checkedId == 1)
+                }
             }
 
             fieldSwipeToType.apply {
@@ -168,6 +204,7 @@ class SwipeDialog(
                 launch { viewModel.swipeTypeItem.collect(viewBinding.fieldSwipeType::setSelectedItem) }
                 launch { viewModel.trackItem.collect(viewBinding.fieldTrack::setSelectedItem) }
                 launch { viewModel.positions.collect(::updateSwipePositionsField) }
+                launch { viewModel.fromPositionUi.collect(::updateFromPositionUiState) }
                 launch { viewModel.toPositionStateUi.collect(::updateToPositionUiState) }
                 launch { viewModel.isValidAction.collect(::updateSaveButton) }
             }
@@ -241,6 +278,48 @@ class SwipeDialog(
         }
     }
 
+    private fun updateFromPositionUiState(state: SwipeFromPositionUiState) {
+        viewBinding.apply {
+            val fromModeIndex = if (state.isFromZoneMode) 1 else 0
+            fieldSwipeFromMode.setChecked(fromModeIndex)
+            fieldSwipeFromMode.setDescription(fromModeIndex)
+
+            fieldSelectionSwipePosition.apply {
+                setTitle(state.fromSelectorTitle)
+                setDescription(state.fromSelectorDescription)
+                setOnClickListener {
+                    debounceUserInteraction {
+                        if (state.isFromZoneMode) showFromZoneSelector()
+                        else showPositionSelector()
+                    }
+                }
+            }
+
+            dividerSwipeToMode.visibility = if (state.isToModeVisible) View.VISIBLE else View.GONE
+            fieldSwipeToPosMode.root.visibility = if (state.isToModeVisible) View.VISIBLE else View.GONE
+            if (state.isToModeVisible) {
+                val toModeIndex = if (state.isToZoneMode) 1 else 0
+                fieldSwipeToPosMode.setChecked(toModeIndex)
+                fieldSwipeToPosMode.setDescription(toModeIndex)
+            }
+
+            dividerSwipeToSel.visibility = if (state.isToSelectorVisible) View.VISIBLE else View.GONE
+            fieldSwipeToSelector.apply {
+                root.visibility = if (state.isToSelectorVisible) View.VISIBLE else View.GONE
+                if (state.isToSelectorVisible) {
+                    setTitle(state.toSelectorTitle)
+                    setDescription(state.toSelectorDescription)
+                    setOnClickListener {
+                        debounceUserInteraction {
+                            if (state.isToZoneMode) showToZoneSelector()
+                            else showToPositionSelector()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun updateSaveButton(isValidCondition: Boolean) {
         viewBinding.layoutTopBar.setButtonEnabledState(DialogNavigationButton.SAVE, isValidCondition)
     }
@@ -255,6 +334,56 @@ class SwipeDialog(
             ),
             hideCurrent = false,
         )
+
+    private fun showFromZoneSelector() {
+        viewModel.getEditedSwipe()?.let { swipe ->
+            overlayManager.navigateTo(
+                context = context,
+                newOverlay = ZoneSelectorMenu(
+                    initialZone = swipe.fromZone?.toZoneResult(),
+                    onConfirm = { result ->
+                        viewModel.setFromZone(result.toRandomZone())
+                    },
+                ),
+                hideCurrent = true,
+            )
+        }
+    }
+
+    private fun showToZoneSelector() {
+        viewModel.getEditedSwipe()?.let { swipe ->
+            overlayManager.navigateTo(
+                context = context,
+                newOverlay = ZoneSelectorMenu(
+                    initialZone = swipe.toZone?.toZoneResult(),
+                    onConfirm = { result ->
+                        viewModel.setToZone(result.toRandomZone())
+                    },
+                ),
+                hideCurrent = true,
+            )
+        }
+    }
+
+    private fun showToPositionSelector() {
+        viewModel.getEditedSwipe()?.let { swipe ->
+            overlayManager.navigateTo(
+                context = context,
+                newOverlay = PositionSelectorMenu(
+                    itemBriefDescription = ClickDescription(
+                        position = swipe.to?.toPointF(),
+                        pressDurationMs = 1L,
+                    ),
+                    onConfirm = { description ->
+                        (description as ClickDescription).position?.let {
+                            viewModel.setToPosition(it.toPoint())
+                        }
+                    },
+                ),
+                hideCurrent = true,
+            )
+        }
+    }
 
     private fun showPositionSelector() {
         viewModel.getEditedSwipe()?.let { swipe ->

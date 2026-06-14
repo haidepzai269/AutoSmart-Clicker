@@ -35,6 +35,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.EventDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.copy.EventCopyDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.wizard.MultiTrackWizardDialog
 import com.buzbuz.smartautoclicker.core.ui.databinding.IncludeLoadableListBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.UiImageEvent
@@ -82,6 +83,11 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
     }
 
     override fun onViewCreated() {
+        dialogController.floatingActionButtons.primary.setOnLongClickListener {
+            debounceUserInteraction { showMultiTrackWizard() }
+            true
+        }
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.copyButtonIsVisible.collect(::updateCopyButtonVisibility) }
@@ -138,6 +144,15 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
             newOverlay = EventCopyDialog(
                 requestTriggerEvents = false,
                 onEventSelected = { event -> showEventConfigDialog(viewModel.createNewEvent(context, event as ImageEvent)) },
+            ),
+        )
+    }
+
+    private fun showMultiTrackWizard() {
+        dialogController.overlayManager.navigateTo(
+            context = context,
+            newOverlay = MultiTrackWizardDialog(
+                onEventsCreated = { /* events auto-refresh via EditionRepository flow */ },
             ),
         )
     }

@@ -19,6 +19,7 @@ package com.buzbuz.smartautoclicker.core.domain.model.action.mapper
 import com.buzbuz.smartautoclicker.core.database.entity.ActionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.ActionType
 import com.buzbuz.smartautoclicker.core.database.entity.CounterOperationValueType
+import com.buzbuz.smartautoclicker.core.database.entity.ZoneType
 import com.buzbuz.smartautoclicker.core.domain.model.CounterOperationValue
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
@@ -26,6 +27,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
+import com.buzbuz.smartautoclicker.core.domain.model.action.RandomZone
 import com.buzbuz.smartautoclicker.core.domain.model.action.SetText
 import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
 import com.buzbuz.smartautoclicker.core.domain.model.action.SystemAction
@@ -64,6 +66,12 @@ private fun Click.toClickEntity(): ActionEntity =
         clickOffsetY = clickOffset?.y,
         clickOffsetRangeX = clickOffsetRandomRange?.x,
         clickOffsetRangeY = clickOffsetRandomRange?.y,
+        clickZoneType = clickZone?.toZoneType(),
+        clickZoneLeft = clickZone?.bounds?.left,
+        clickZoneTop = clickZone?.bounds?.top,
+        clickZoneRight = clickZone?.bounds?.right,
+        clickZoneBottom = clickZone?.bounds?.bottom,
+        clickZoneVertices = (clickZone as? RandomZone.Freeform)?.let { RandomZone.serializeVertices(it.vertices) },
         trackIndex = trackIndex,
     )
 
@@ -82,6 +90,18 @@ private fun Swipe.toSwipeEntity(): ActionEntity =
         swipeType = swipeType.toEntity(),
         swipeToPositionType = toPositionType.toEntity(),
         swipeToConditionId = toConditionId?.databaseId,
+        swipeFromZoneType = fromZone?.toZoneType(),
+        swipeFromZoneLeft = fromZone?.bounds?.left,
+        swipeFromZoneTop = fromZone?.bounds?.top,
+        swipeFromZoneRight = fromZone?.bounds?.right,
+        swipeFromZoneBottom = fromZone?.bounds?.bottom,
+        swipeFromZoneVertices = (fromZone as? RandomZone.Freeform)?.let { RandomZone.serializeVertices(it.vertices) },
+        swipeToZoneType = toZone?.toZoneType(),
+        swipeToZoneLeft = toZone?.bounds?.left,
+        swipeToZoneTop = toZone?.bounds?.top,
+        swipeToZoneRight = toZone?.bounds?.right,
+        swipeToZoneBottom = toZone?.bounds?.bottom,
+        swipeToZoneVertices = (toZone as? RandomZone.Freeform)?.let { RandomZone.serializeVertices(it.vertices) },
         trackIndex = trackIndex,
     )
 
@@ -170,3 +190,9 @@ private fun SetText.toSetTextEntity(): ActionEntity =
         textValue = text,
         textValidateInput = validateInput,
     )
+
+private fun RandomZone.toZoneType(): ZoneType = when (this) {
+    is RandomZone.Rectangle -> ZoneType.RECTANGLE
+    is RandomZone.Ellipse -> ZoneType.ELLIPSE
+    is RandomZone.Freeform -> ZoneType.FREEFORM
+}

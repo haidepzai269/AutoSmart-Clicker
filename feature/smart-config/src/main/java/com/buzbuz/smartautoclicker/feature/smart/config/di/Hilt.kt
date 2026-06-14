@@ -50,6 +50,7 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.mot
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.timer.TimerReachedConditionViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.EventDialogViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.copy.EventCopyModel
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.wizard.MultiTrackWizardViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.debugging.LiveDebuggingViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.ScenarioDialogViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.config.ScenarioConfigViewModel
@@ -90,6 +91,7 @@ interface ScenarioConfigViewModelsEntryPoint {
     fun intentViewModel(): IntentViewModel
     fun liveDebuggingViewModel(): LiveDebuggingViewModel
     fun mainMenuViewModel(): MainMenuModel
+    fun multiTrackWizardViewModel(): MultiTrackWizardViewModel
     fun moreViewModel(): MoreViewModel
     fun notificationViewModel(): NotificationViewModel
     fun pauseViewModel(): PauseViewModel

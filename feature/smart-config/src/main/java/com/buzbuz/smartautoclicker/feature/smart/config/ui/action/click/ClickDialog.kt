@@ -34,6 +34,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.common.overlays.base.viewModels
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.OverlayDialog
 import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.PositionSelectorMenu
+import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.ZoneSelectorMenu
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.ui.bindings.buttons.MultiStateButtonConfig
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.DialogNavigationButton
@@ -60,6 +61,8 @@ import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogConfig
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.ActionTrackDropdownItem
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.OnActionConfigCompleteListener
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.toRandomZone
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.toZoneResult
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showCloseWithoutSavingDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.image.ImageConditionSelectionDialog
 
@@ -140,6 +143,22 @@ class ClickDialog(
                         if (checkedId == 0) Click.PositionType.USER_SELECTED
                         else Click.PositionType.ON_DETECTED_CONDITION
                     )
+                }
+            }
+
+            fieldClickPositionMode.apply {
+                setTitle(context.getString(R.string.field_position_mode_title))
+                setupDescriptions(listOf(
+                    context.getString(R.string.field_position_mode_desc_fixed),
+                    context.getString(R.string.field_position_mode_desc_zone),
+                ))
+                setButtonConfig(MultiStateButtonConfig(
+                    icons = listOf(R.drawable.ic_click_on_condition, R.drawable.ic_detect_in_area),
+                    singleSelection = true,
+                    selectionRequired = true,
+                ))
+                setOnCheckedListener { checkedId ->
+                    viewModel.setPositionMode(isZone = checkedId == 1)
                 }
             }
 
@@ -228,16 +247,29 @@ class ClickDialog(
             root.visibility = if (state.isTypeFieldVisible) View.VISIBLE else View.GONE
         }
 
+        viewBinding.fieldClickPositionMode.apply {
+            root.visibility = if (state.isPositionModeVisible) View.VISIBLE else View.GONE
+            if (state.isPositionModeVisible) {
+                val modeIndex = if (state.isZoneMode) 1 else 0
+                setChecked(modeIndex)
+                setDescription(modeIndex)
+            }
+        }
+        viewBinding.dividerPositionMode.visibility =
+            if (state.isPositionModeVisible) View.VISIBLE else View.GONE
+
         viewBinding.fieldClickSelection.apply {
             setTitle(state.selectorTitle)
             setDescription(state.selectorDescription)
             setEnabled(state.isSelectorEnabled)
             setIconBitmap(state.selectorBitmap)
 
-            when (state.positionType) {
-                Click.PositionType.USER_SELECTED ->
+            when {
+                state.positionType == Click.PositionType.USER_SELECTED && state.isZoneMode ->
+                    setOnClickListener { debounceUserInteraction { showZoneSelector() } }
+                state.positionType == Click.PositionType.USER_SELECTED ->
                     setOnClickListener { debounceUserInteraction { showPositionSelector() } }
-                Click.PositionType.ON_DETECTED_CONDITION ->
+                state.positionType == Click.PositionType.ON_DETECTED_CONDITION ->
                     setOnClickListener { debounceUserInteraction { showConditionSelector() } }
             }
         }
@@ -266,6 +298,21 @@ class ClickDialog(
                         (description as ClickDescription).position?.let {
                             viewModel.setPosition(it.toPoint())
                         }
+                    },
+                ),
+                hideCurrent = true,
+            )
+        }
+    }
+
+    private fun showZoneSelector() {
+        viewModel.getEditedClick()?.let { click ->
+            overlayManager.navigateTo(
+                context = context,
+                newOverlay = ZoneSelectorMenu(
+                    initialZone = click.clickZone?.toZoneResult(),
+                    onConfirm = { result ->
+                        viewModel.setClickZone(result.toRandomZone())
                     },
                 ),
                 hideCurrent = true,

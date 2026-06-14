@@ -44,6 +44,7 @@ data class Click(
     val clickOnConditionId: Identifier? = null,
     val clickOffset: Point? = null,
     val clickOffsetRandomRange: Point? = null,
+    val clickZone: RandomZone? = null,
     val trackIndex: Int = DEFAULT_TRACK_INDEX,
 ) : Action() {
 
@@ -69,13 +70,15 @@ data class Click(
 
     override fun hashCodeNoIds(): Int =
         name.hashCode() + pressDuration.hashCode() + positionType.hashCode() + position.hashCode() +
-                clickOnConditionId.hashCode() + clickOffset.hashCode() + clickOffsetRandomRange.hashCode() + trackIndex.hashCode()
+                clickOnConditionId.hashCode() + clickOffset.hashCode() + clickOffsetRandomRange.hashCode() +
+                clickZone.hashCode() + trackIndex.hashCode()
 
 
     override fun deepCopy(): Click = copy(name = "" + name)
 
     private fun isPositionValid(): Boolean =
-        (positionType == PositionType.USER_SELECTED && position != null) || positionType == PositionType.ON_DETECTED_CONDITION
+        (positionType == PositionType.USER_SELECTED && (position != null || clickZone != null)) ||
+                positionType == PositionType.ON_DETECTED_CONDITION
 
     fun isClickOnConditionValid(): Boolean =
         (positionType == PositionType.ON_DETECTED_CONDITION && clickOnConditionId != null) || positionType == PositionType.USER_SELECTED

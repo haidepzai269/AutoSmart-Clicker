@@ -142,9 +142,13 @@ internal class ActionExecutor(
     ) {
         val clickPath = when (click.positionType) {
             Click.PositionType.USER_SELECTED -> {
-                click.position?.let { position ->
-                    Path().apply { moveTo(position, random) }
+                val zone = click.clickZone
+                val pos = if (zone != null && random != null) {
+                    zone.randomPoint(random)
+                } else {
+                    click.position
                 }
+                pos?.let { position -> Path().apply { moveTo(position, null) } }
             }
 
             Click.PositionType.ON_DETECTED_CONDITION ->
@@ -202,18 +206,34 @@ internal class ActionExecutor(
         results: ConditionsResults?,
         gestureBatchBuilder: ParallelGestureBatchBuilder,
     ) {
-        if (swipe.from == null) return
+        val fromZone = swipe.fromZone
+        val resolvedFrom = if (fromZone != null && random != null) {
+            fromZone.randomPoint(random)
+        } else {
+            swipe.from ?: return
+        }
+
+        val toZone = swipe.toZone
         val resolvedTo = when (swipe.toPositionType) {
-            Swipe.PositionType.USER_SELECTED -> swipe.to ?: return
+            Swipe.PositionType.USER_SELECTED -> {
+                if (toZone != null && random != null) {
+                    toZone.randomPoint(random)
+                } else {
+                    swipe.to ?: return
+                }
+            }
             Swipe.PositionType.ON_DETECTED_CONDITION -> getSwipeToFromCondition(event, swipe, results) ?: return
         }
 
+        val hasZone = swipe.fromZone != null || swipe.toZone != null
+        val pathRandom = if (hasZone) null else random
+
         val swipePath = Path().apply {
             when (swipe.swipeType) {
-                Swipe.SwipeType.LINEAR -> line(swipe.from, resolvedTo, random)
-                Swipe.SwipeType.CURVE  -> curve(swipe.from, resolvedTo, random)
-                Swipe.SwipeType.ZIGZAG -> zigzag(swipe.from, resolvedTo, random)
-                Swipe.SwipeType.BOUNCE -> bounce(swipe.from, resolvedTo, random)
+                Swipe.SwipeType.LINEAR -> line(resolvedFrom, resolvedTo, pathRandom)
+                Swipe.SwipeType.CURVE  -> curve(resolvedFrom, resolvedTo, pathRandom)
+                Swipe.SwipeType.ZIGZAG -> zigzag(resolvedFrom, resolvedTo, pathRandom)
+                Swipe.SwipeType.BOUNCE -> bounce(resolvedFrom, resolvedTo, pathRandom)
             }
         }
 

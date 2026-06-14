@@ -52,6 +52,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -61,8 +62,11 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import androidx.core.content.edit
+import com.buzbuz.smartautoclicker.core.domain.model.action.RandomZone
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.getZoneDescription
 
 @OptIn(FlowPreview::class)
 class ClickViewModel @Inject constructor(
@@ -79,6 +83,16 @@ class ClickViewModel @Inject constructor(
     private val configuredClick = editionRepository.editionState.editedActionState
         .mapNotNull { action -> action.value }
         .filterIsInstance<Click>()
+
+    private val _isClickZoneMode = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            configuredClick.take(1).collect { click ->
+                _isClickZoneMode.value = click.clickZone != null
+            }
+        }
+    }
 
     private val editedActionHasChanged: StateFlow<Boolean> =
         editionRepository.editionState.editedActionState
@@ -124,15 +138,15 @@ class ClickViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val positionStateUi: Flow<ClickPositionUiState?> =
-        combine(editionRepository.editionState.editedEventState, configuredClick) { event, click ->
+        combine(editionRepository.editionState.editedEventState, configuredClick, _isClickZoneMode) { event, click, isZoneMode ->
             val evt = event.value ?: return@combine null
 
             when {
                 evt is TriggerEvent ->
-                    context.getUserSelectedClickPositionState(click, forced = true)
+                    context.getUserSelectedClickPositionState(click, forced = true, isZoneMode = isZoneMode)
 
                 evt is ImageEvent && click.positionType == Click.PositionType.USER_SELECTED ->
-                    context.getUserSelectedClickPositionState(click, forced = false)
+                    context.getUserSelectedClickPositionState(click, forced = false, isZoneMode = isZoneMode)
 
                 evt is ImageEvent && click.positionType == Click.PositionType.ON_DETECTED_CONDITION && event.value.conditionOperator == OR ->
                     context.getOnConditionWithOrPositionState(click)
@@ -171,6 +185,17 @@ class ClickViewModel @Inject constructor(
         }
     }
 
+    fun setPositionMode(isZone: Boolean) {
+        _isClickZoneMode.value = isZone
+        editionRepository.editionState.getEditedAction<Click>()?.let { click ->
+            if (isZone) {
+                editionRepository.updateEditedAction(click.copy(position = null))
+            } else {
+                editionRepository.updateEditedAction(click.copy(clickZone = null))
+            }
+        }
+    }
+
     /**
      * Set the position of the click.
      * @param position the new position.
@@ -178,6 +203,12 @@ class ClickViewModel @Inject constructor(
     fun setPosition(position: Point) {
         editionRepository.editionState.getEditedAction<Click>()?.let { click ->
             editionRepository.updateEditedAction(click.copy(position = position))
+        }
+    }
+
+    fun setClickZone(zone: RandomZone) {
+        editionRepository.editionState.getEditedAction<Click>()?.let { click ->
+            editionRepository.updateEditedAction(click.copy(clickZone = zone, position = null))
         }
     }
 
@@ -237,15 +268,21 @@ class ClickViewModel @Inject constructor(
         }
     }
 
-    private fun Context.getUserSelectedClickPositionState(click: Click, forced: Boolean): ClickPositionUiState =
+    private fun Context.getUserSelectedClickPositionState(click: Click, forced: Boolean, isZoneMode: Boolean): ClickPositionUiState =
         ClickPositionUiState(
             positionType = Click.PositionType.USER_SELECTED,
             isTypeFieldVisible = !forced,
+            isPositionModeVisible = true,
+            isZoneMode = isZoneMode,
             isSelectorEnabled = true,
-            selectorTitle = getString(R.string.field_click_position_title),
-            selectorDescription =
+            selectorTitle = if (isZoneMode) getString(R.string.field_click_zone_title)
+                            else getString(R.string.field_click_position_title),
+            selectorDescription = if (isZoneMode) {
+                getZoneDescription(click.clickZone)
+            } else {
                 if (click.position == null) getString(R.string.generic_select_the_position)
-                else getString(R.string.field_click_position_desc, click.position?.x ?: 0, click.position?.y ?: 0),
+                else getString(R.string.field_click_position_desc, click.position?.x ?: 0, click.position?.y ?: 0)
+            },
             isClickOffsetEnabled = false,
             isClickOffsetVisible = !forced,
             clickOffsetDescription = getClickOffsetString(click),
@@ -295,6 +332,8 @@ class ClickViewModel @Inject constructor(
 data class ClickPositionUiState(
     val positionType: Click.PositionType,
     val isTypeFieldVisible: Boolean,
+    val isPositionModeVisible: Boolean = false,
+    val isZoneMode: Boolean = false,
     val isClickOffsetVisible: Boolean,
     val isClickOffsetEnabled: Boolean,
     val clickOffsetDescription: String? = null,

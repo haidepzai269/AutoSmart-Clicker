@@ -125,4 +125,12 @@
     <string name="content_desc_confirm">Confirm</string>
     <string name="content_desc_go_back">Back to dialog</string>
 
+    <string name="content_desc_zone_rectangle">Rectangle zone</string>
+    <string name="content_desc_zone_ellipse">Ellipse zone</string>
+    <string name="content_desc_zone_freeform">Freeform zone</string>
+    <string name="content_desc_zone_clear">Clear zone</string>
+    <string name="toast_configure_zone_rect">Drag to draw a rectangle zone</string>
+    <string name="toast_configure_zone_ellipse">Drag to draw an ellipse zone</string>
+    <string name="toast_configure_zone_freeform">Draw a freeform zone on screen</string>
+
 </resources>
