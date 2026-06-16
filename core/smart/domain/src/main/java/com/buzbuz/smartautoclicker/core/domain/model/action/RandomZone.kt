@@ -18,6 +18,8 @@ package com.buzbuz.smartautoclicker.core.domain.model.action
 
 import android.graphics.Point
 import android.graphics.Rect
+import android.util.Log
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -52,6 +54,9 @@ sealed class RandomZone {
     }
 
     data class Freeform(val vertices: List<Point>, override val bounds: Rect) : RandomZone() {
+
+        private val centroid: Point by lazy { computeCentroid() }
+
         override fun randomPoint(random: Random): Point {
             repeat(MAX_REJECTION_ATTEMPTS) {
                 val p = Point(
@@ -60,10 +65,39 @@ sealed class RandomZone {
                 )
                 if (isInsidePolygon(p)) return p
             }
-            return Point(bounds.centerX(), bounds.centerY())
+            Log.w(TAG, "Freeform rejection sampling exhausted ($MAX_REJECTION_ATTEMPTS attempts), using centroid fallback")
+            return centroid
         }
 
-        private fun isInsidePolygon(point: Point): Boolean {
+        private fun computeCentroid(): Point {
+            if (vertices.size < 3) return Point(bounds.centerX(), bounds.centerY())
+
+            var cx = 0.0
+            var cy = 0.0
+            var totalArea = 0.0
+            val v0 = vertices[0]
+            for (i in 1 until vertices.size - 1) {
+                val v1 = vertices[i]
+                val v2 = vertices[i + 1]
+                val area = abs(
+                    (v1.x - v0.x).toDouble() * (v2.y - v0.y) -
+                    (v2.x - v0.x).toDouble() * (v1.y - v0.y)
+                ) / 2.0
+                cx += area * (v0.x + v1.x + v2.x) / 3.0
+                cy += area * (v0.y + v1.y + v2.y) / 3.0
+                totalArea += area
+            }
+
+            return if (totalArea > 0) {
+                val centroidPoint = Point((cx / totalArea).toInt(), (cy / totalArea).toInt())
+                if (isInsidePolygon(centroidPoint)) centroidPoint
+                else Point(bounds.centerX(), bounds.centerY())
+            } else {
+                Point(bounds.centerX(), bounds.centerY())
+            }
+        }
+
+        internal fun isInsidePolygon(point: Point): Boolean {
             var inside = false
             var j = vertices.size - 1
             for (i in vertices.indices) {
@@ -81,6 +115,7 @@ sealed class RandomZone {
     }
 
     companion object {
+        private const val TAG = "RandomZone"
         private const val MAX_REJECTION_ATTEMPTS = 1000
 
         fun serializeVertices(vertices: List<Point>): String =

@@ -77,6 +77,8 @@ internal class ActionExecutor(
     private val random: Random? =
         if (randomize) Random(System.currentTimeMillis()) else null
 
+    private val zoneRandom: Random = Random(System.currentTimeMillis())
+
     private val unblockGestureScheduler: UnblockGestureScheduler? =
         if (unblockWorkaroundEnabled) UnblockGestureScheduler()
         else null
@@ -143,8 +145,8 @@ internal class ActionExecutor(
         val clickPath = when (click.positionType) {
             Click.PositionType.USER_SELECTED -> {
                 val zone = click.clickZone
-                val pos = if (zone != null && random != null) {
-                    zone.randomPoint(random)
+                val pos = if (zone != null) {
+                    zone.randomPoint(zoneRandom)
                 } else {
                     click.position
                 }
@@ -207,8 +209,8 @@ internal class ActionExecutor(
         gestureBatchBuilder: ParallelGestureBatchBuilder,
     ) {
         val fromZone = swipe.fromZone
-        val resolvedFrom = if (fromZone != null && random != null) {
-            fromZone.randomPoint(random)
+        val resolvedFrom = if (fromZone != null) {
+            fromZone.randomPoint(zoneRandom)
         } else {
             swipe.from ?: return
         }
@@ -216,8 +218,8 @@ internal class ActionExecutor(
         val toZone = swipe.toZone
         val resolvedTo = when (swipe.toPositionType) {
             Swipe.PositionType.USER_SELECTED -> {
-                if (toZone != null && random != null) {
-                    toZone.randomPoint(random)
+                if (toZone != null) {
+                    toZone.randomPoint(zoneRandom)
                 } else {
                     swipe.to ?: return
                 }

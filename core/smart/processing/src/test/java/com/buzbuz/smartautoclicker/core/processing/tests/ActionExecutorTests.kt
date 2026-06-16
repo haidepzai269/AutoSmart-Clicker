@@ -31,6 +31,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.OR
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
+import com.buzbuz.smartautoclicker.core.domain.model.action.RandomZone
 import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
 import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
@@ -79,16 +80,25 @@ class ActionExecutorTests {
         fun getNewDefaultEvent(operator: Int = OR, conditions: List<ImageCondition> = emptyList(), actions: List<Action> = emptyList()) =
             ImageEvent(TEST_EVENT_ID, Identifier(databaseId = 12L), "Name", operator, actions, conditions, true, 0, keepDetecting = false)
 
+        private val TEST_RECT_ZONE = RandomZone.Rectangle(Rect(100, 100, 300, 300))
+        private val TEST_ELLIPSE_ZONE = RandomZone.Ellipse(Rect(100, 100, 300, 300))
+
         fun getNewDefaultClickUserPos(id: Long, duration: Long = TEST_DURATION, trackIndex: Int = TEST_TRACK_1) =
             Click(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 0, duration, Click.PositionType.USER_SELECTED, Point(
                 TEST_X1, TEST_Y1
             ), null, trackIndex = trackIndex)
+        fun getNewDefaultClickWithZone(id: Long, zone: RandomZone, position: Point? = null, trackIndex: Int = TEST_TRACK_1) =
+            Click(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 0, TEST_DURATION, Click.PositionType.USER_SELECTED,
+                position, null, clickZone = zone, trackIndex = trackIndex)
         fun getNewDefaultClickCondition(id: Long, conditionId: Long? = null, trackIndex: Int = TEST_TRACK_1) =
             Click(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 1, TEST_DURATION, Click.PositionType.ON_DETECTED_CONDITION, null, conditionId?.let { Identifier(databaseId = conditionId) }, trackIndex = trackIndex)
         fun getNewDefaultSwipe(id: Long, trackIndex: Int = TEST_TRACK_1) =
             Swipe(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 2, TEST_DURATION, Point(TEST_X1, TEST_Y1), Point(
                 TEST_X2, TEST_Y2
             ), trackIndex = trackIndex)
+        fun getNewDefaultSwipeWithZones(id: Long, fromZone: RandomZone, toZone: RandomZone, trackIndex: Int = TEST_TRACK_1) =
+            Swipe(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 2, TEST_DURATION,
+                from = null, to = null, fromZone = fromZone, toZone = toZone, trackIndex = trackIndex)
         fun getNewDefaultPause(id: Long) =
             Pause(Identifier(databaseId = id), TEST_EVENT_ID, TEST_NAME, 3, TEST_DURATION)
 
@@ -315,5 +325,75 @@ class ActionExecutorTests {
 
             assertTrue("Action execution have not completed yet", isCompleted)
         }.join()
+    }
+
+    // ---- Random Zone tests ----
+
+    @Test
+    fun execute_click_withRectangleZone() = runTest {
+        val click = getNewDefaultClickWithZone(1, TEST_RECT_ZONE)
+        val event = getNewDefaultEvent(actions = listOf(click))
+
+        actionExecutor.executeActions(event, ConditionsResults())
+
+        val gestureCaptor = argumentCaptor<GestureDescription>()
+        verify(mockAndroidExecutor).dispatchGesture(gestureCaptor.capture())
+        assertEquals("Gesture should have 1 stroke", 1, gestureCaptor.lastValue.strokeCount)
+    }
+
+    @Test
+    fun execute_click_withEllipseZone() = runTest {
+        val click = getNewDefaultClickWithZone(1, TEST_ELLIPSE_ZONE)
+        val event = getNewDefaultEvent(actions = listOf(click))
+
+        actionExecutor.executeActions(event, ConditionsResults())
+
+        val gestureCaptor = argumentCaptor<GestureDescription>()
+        verify(mockAndroidExecutor).dispatchGesture(gestureCaptor.capture())
+        assertEquals("Gesture should have 1 stroke", 1, gestureCaptor.lastValue.strokeCount)
+    }
+
+    @Test
+    fun execute_click_zoneOnly_noPosition() = runTest {
+        val click = getNewDefaultClickWithZone(1, TEST_RECT_ZONE, position = null)
+        val event = getNewDefaultEvent(actions = listOf(click))
+
+        actionExecutor.executeActions(event, ConditionsResults())
+
+        verify(mockAndroidExecutor).dispatchGesture(anyNotNull())
+    }
+
+    @Test
+    fun execute_click_zoneAndRandomizeOff() = runTest {
+        val noRandomExecutor = ActionExecutor(mockAndroidExecutor, mockProcessingState, randomize = false)
+        val click = getNewDefaultClickWithZone(1, TEST_RECT_ZONE, position = null)
+        val event = getNewDefaultEvent(actions = listOf(click))
+
+        noRandomExecutor.executeActions(event, ConditionsResults())
+
+        verify(mockAndroidExecutor).dispatchGesture(anyNotNull())
+    }
+
+    @Test
+    fun execute_swipe_withFromAndToZones() = runTest {
+        val swipe = getNewDefaultSwipeWithZones(1, TEST_RECT_ZONE, TEST_ELLIPSE_ZONE)
+        val event = getNewDefaultEvent(actions = listOf(swipe))
+
+        actionExecutor.executeActions(event, ConditionsResults())
+
+        val gestureCaptor = argumentCaptor<GestureDescription>()
+        verify(mockAndroidExecutor).dispatchGesture(gestureCaptor.capture())
+        assertEquals("Gesture should have 1 stroke", 1, gestureCaptor.lastValue.strokeCount)
+    }
+
+    @Test
+    fun execute_swipe_zoneAndRandomizeOff() = runTest {
+        val noRandomExecutor = ActionExecutor(mockAndroidExecutor, mockProcessingState, randomize = false)
+        val swipe = getNewDefaultSwipeWithZones(1, TEST_RECT_ZONE, TEST_ELLIPSE_ZONE)
+        val event = getNewDefaultEvent(actions = listOf(swipe))
+
+        noRandomExecutor.executeActions(event, ConditionsResults())
+
+        verify(mockAndroidExecutor).dispatchGesture(anyNotNull())
     }
 }

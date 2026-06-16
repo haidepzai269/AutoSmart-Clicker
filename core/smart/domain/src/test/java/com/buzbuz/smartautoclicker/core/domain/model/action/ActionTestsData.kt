@@ -27,6 +27,8 @@ import com.buzbuz.smartautoclicker.core.database.entity.CompleteActionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.EventToggleEntity
 import com.buzbuz.smartautoclicker.core.database.entity.IntentExtraEntity
 import com.buzbuz.smartautoclicker.core.database.entity.IntentExtraType
+import com.buzbuz.smartautoclicker.core.database.entity.SwipePositionType
+import com.buzbuz.smartautoclicker.core.database.entity.SwipeType
 import com.buzbuz.smartautoclicker.core.domain.model.action.intent.IntentExtra
 import com.buzbuz.smartautoclicker.core.domain.model.action.toggleevent.EventToggle
 import com.buzbuz.smartautoclicker.core.domain.model.event.EventTestsData
@@ -110,7 +112,8 @@ internal object ActionTestsData {
         eventId: Long,
     ) = CompleteActionEntity(
         action = ActionEntity(id, eventId, priority, name, ActionType.SWIPE, fromX = fromX, fromY = fromY, toX = toX,
-            toY = toY, swipeDuration = swipeDuration, trackIndex = trackIndex),
+            toY = toY, swipeDuration = swipeDuration, swipeType = SwipeType.LINEAR,
+            swipeToPositionType = SwipePositionType.USER_SELECTED, trackIndex = trackIndex),
         intentExtras = emptyList(),
         eventsToggle = emptyList(),
     )
