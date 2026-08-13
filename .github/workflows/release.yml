@@ -10,6 +10,10 @@ jobs:
     name: Build application
     runs-on: ubuntu-latest
 
+    # Required by the "Attach APK to the release" step to upload the asset.
+    permissions:
+      contents: write
+
     steps:
     - uses: actions/checkout@v4
 
@@ -27,12 +31,29 @@ jobs:
         echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> $GITHUB_ENV
         echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> $GITHUB_ENV
 
+    # The release keystore is optional: forks without the signing secrets fall back to a
+    # debug-signed APK, which installs on a device just fine.
     - name: Restore keystore
+      id: keystore
+      shell: bash
+      env:
+        RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
+        RELEASE_KEYSTORE_PASSPHRASE: ${{ secrets.RELEASE_KEYSTORE_PASSPHRASE }}
       run: |
-        echo "${{ secrets.RELEASE_KEYSTORE }}" > smartautoclicker.jks.asc
-        gpg -d --passphrase "${{ secrets.RELEASE_KEYSTORE_PASSPHRASE }}" --batch smartautoclicker.jks.asc > smartautoclicker/smartautoclicker.jks
+        if [ -z "$RELEASE_KEYSTORE" ]; then
+          echo "No RELEASE_KEYSTORE secret, falling back to a debug build."
+          echo "signed=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
 
-    - name: Build with Gradle
+        echo "$RELEASE_KEYSTORE" > smartautoclicker.jks.asc
+        gpg -d --batch --pinentry-mode loopback --passphrase "$RELEASE_KEYSTORE_PASSPHRASE" \
+          smartautoclicker.jks.asc > smartautoclicker/smartautoclicker.jks
+        rm -f smartautoclicker.jks.asc
+        echo "signed=true" >> "$GITHUB_OUTPUT"
+
+    - name: Build signed release with Gradle
+      if: steps.keystore.outputs.signed == 'true'
       run: |
         ./gradlew --info \
           -PsigningStorePassword="${{ secrets.SIGNING_STORE_PASSWORD }}" \
@@ -42,8 +63,32 @@ jobs:
       env:
         JAVA_TOOL_OPTIONS: "-Djava.net.preferIPv4Stack=true"
 
+    - name: Build debug with Gradle
+      if: steps.keystore.outputs.signed != 'true'
+      run: ./gradlew --info assembleFDroidDebug
+      env:
+        JAVA_TOOL_OPTIONS: "-Djava.net.preferIPv4Stack=true"
+
     - name: Upload APK
       uses: actions/upload-artifact@v4
       with:
         name: smartautoclicker-release
         path: smartautoclicker/build/outputs/
+
+    # When the workflow was triggered by a release, attach the built APK to it so it can be
+    # downloaded directly from the release page.
+    - name: Attach APK to the release
+      if: github.event_name == 'release'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG_NAME: ${{ github.event.release.tag_name }}
+      run: |
+        set -e
+        APKS=$(find smartautoclicker/build/outputs/apk -name '*.apk' -print)
+        if [ -z "$APKS" ]; then
+          echo "No APK produced, nothing to attach."
+          exit 1
+        fi
+        echo "$APKS"
+        gh release upload "$TAG_NAME" $APKS --clobber

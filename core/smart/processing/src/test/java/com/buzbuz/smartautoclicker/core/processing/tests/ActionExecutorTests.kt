@@ -76,6 +76,8 @@ class ActionExecutorTests {
         private const val TEST_Y2 = 76
         private const val TEST_TRACK_1 = 1
         private const val TEST_TRACK_2 = 2
+        private const val TEST_TRACK_3 = 3
+        private const val TEST_TRACK_4 = 4
 
         fun getNewDefaultEvent(operator: Int = OR, conditions: List<ImageCondition> = emptyList(), actions: List<Action> = emptyList()) =
             ImageEvent(TEST_EVENT_ID, Identifier(databaseId = 12L), "Name", operator, actions, conditions, true, 0, keepDetecting = false)
@@ -265,6 +267,31 @@ class ActionExecutorTests {
         val gestureCaptor = argumentCaptor<GestureDescription>()
         verify(mockAndroidExecutor).dispatchGesture(gestureCaptor.capture())
         assertActionGesture(gestureCaptor.lastValue, expectedStrokeCount = 2, expectedStartTimes = listOf(0L, 0L))
+    }
+
+    @Test
+    fun execute_fourParallelTracks_singleBatch() = runTest {
+        val actions = listOf(
+            getNewDefaultClickUserPos(1, trackIndex = TEST_TRACK_1),
+            getNewDefaultSwipe(2, trackIndex = TEST_TRACK_2),
+            getNewDefaultClickUserPos(3, trackIndex = TEST_TRACK_3),
+            getNewDefaultSwipe(4, trackIndex = TEST_TRACK_4),
+        )
+
+        actionExecutor.executeActions(
+            event = getNewDefaultEvent(actions = actions),
+            results = ConditionsResults(),
+        )
+
+        // The four gestures must be dispatched as a single multi stroke gesture, all starting at the
+        // same time: this is what makes them run in parallel on the device.
+        val gestureCaptor = argumentCaptor<GestureDescription>()
+        verify(mockAndroidExecutor, times(1)).dispatchGesture(gestureCaptor.capture())
+        assertActionGesture(
+            gestureCaptor.lastValue,
+            expectedStrokeCount = 4,
+            expectedStartTimes = listOf(0L, 0L, 0L, 0L),
+        )
     }
 
     @Test

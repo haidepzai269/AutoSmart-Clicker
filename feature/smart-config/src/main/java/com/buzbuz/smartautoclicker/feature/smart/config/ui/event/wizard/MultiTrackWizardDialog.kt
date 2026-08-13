@@ -18,6 +18,7 @@ import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setSelectedItem
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setLabel
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnTextChangedListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setText
+import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogMultiTrackWizardBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
@@ -27,7 +28,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import kotlinx.coroutines.launch
 
 class MultiTrackWizardDialog(
-    private val onEventsCreated: () -> Unit,
+    private val onEventCreated: (ImageEvent) -> Unit,
 ) : OverlayDialog(R.style.ScenarioConfigTheme) {
 
     private val viewModel: MultiTrackWizardViewModel by viewModels(
@@ -119,8 +120,8 @@ class MultiTrackWizardDialog(
     }
 
     private fun onConfirmClicked() {
-        viewModel.createMultiTrackEvents(context)
-        onEventsCreated()
-        super.back()
+        val event = viewModel.createMultiTrackEvent(context)
+        back()
+        onEventCreated(event)
     }
 }

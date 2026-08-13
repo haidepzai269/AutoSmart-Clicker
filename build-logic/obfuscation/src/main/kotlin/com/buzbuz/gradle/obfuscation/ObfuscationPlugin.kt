@@ -129,9 +129,16 @@ class ObfuscationPlugin : Plugin<Project> {
         }.build()
 
         val path = "${target.layout.projectDirectory}/src/main/java/${originalAppId.replace('.', '/')}"
-        val configFile = File(path, COMPONENT_CONFIG_FILE_NAME)
+        val configFileDir = File(path)
+        val configFile = File(configFileDir, COMPONENT_CONFIG_FILE_NAME)
 
         target.logger.info("Create component config file at $path")
+
+        // The config file is git ignored, so on a fresh clone its package folder might not exist yet
+        // (it does only if the package contains other sources). Create it before writing.
+        if (!configFileDir.exists() && !configFileDir.mkdirs()) {
+            throw IllegalStateException("Can't create component config folder at $path")
+        }
 
         configFile.writeText(configFileContent)
     }

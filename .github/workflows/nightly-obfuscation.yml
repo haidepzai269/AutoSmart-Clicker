@@ -1,9 +1,11 @@
 name: 'Nightly Obfuscation'
 
+# Manual only: the nightly schedule was disabled as it is not needed for this fork.
+# Re-enable by uncommenting the schedule below.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 0 * * *"
+#  schedule:
+#    - cron: "0 0 * * *"
 
 jobs:
   build:

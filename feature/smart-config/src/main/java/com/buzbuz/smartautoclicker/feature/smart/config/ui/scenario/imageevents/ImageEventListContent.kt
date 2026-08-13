@@ -152,7 +152,7 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
         dialogController.overlayManager.navigateTo(
             context = context,
             newOverlay = MultiTrackWizardDialog(
-                onEventsCreated = { /* events auto-refresh via EditionRepository flow */ },
+                onEventCreated = { event -> showEventConfigDialog(event) },
             ),
         )
     }

@@ -56,6 +56,7 @@ import javax.inject.Singleton
         AutoMigration (from = 20, to = 21),
         AutoMigration (from = 21, to = 22),
         AutoMigration (from = 22, to = 23),
+        AutoMigration (from = 23, to = 24),
     ]
 )
 abstract class TutorialDatabase : ScenarioDatabase() {
