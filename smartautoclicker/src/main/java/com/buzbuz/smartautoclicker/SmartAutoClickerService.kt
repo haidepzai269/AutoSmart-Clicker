@@ -17,35 +17,13 @@
 package com.buzbuz.smartautoclicker
 
 import android.accessibilityservice.AccessibilityService
-import android.app.Notification
 import android.content.Intent
-import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
-import com.buzbuz.smartautoclicker.core.base.Dumpable
-import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
-import com.buzbuz.smartautoclicker.core.base.extensions.requestFilterKeyEvents
-import com.buzbuz.smartautoclicker.core.base.extensions.startForegroundMediaProjectionServiceCompat
-import com.buzbuz.smartautoclicker.core.base.notifications.NotificationIds
-import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
-import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
-import com.buzbuz.smartautoclicker.core.common.overlays.manager.OverlayManager
-import com.buzbuz.smartautoclicker.core.common.quality.domain.QualityMetricsMonitor
-import com.buzbuz.smartautoclicker.core.common.quality.domain.QualityRepository
-import com.buzbuz.smartautoclicker.core.display.config.DisplayConfigManager
-import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
-import com.buzbuz.smartautoclicker.core.dumb.domain.model.DumbScenario
-import com.buzbuz.smartautoclicker.core.dumb.engine.DumbEngine
-import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
-import com.buzbuz.smartautoclicker.core.settings.SettingsRepository
-import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
-import com.buzbuz.smartautoclicker.feature.qstile.domain.QSTileActionHandler
-import com.buzbuz.smartautoclicker.feature.qstile.domain.QSTileRepository
-import com.buzbuz.smartautoclicker.feature.revenue.IRevenueRepository
-import com.buzbuz.smartautoclicker.feature.review.ReviewRepository
 import com.buzbuz.smartautoclicker.localservice.LocalService
 import com.buzbuz.smartautoclicker.localservice.LocalServiceProvider
+import com.buzbuz.smartautoclicker.service.ClickerServiceDelegate
 
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.FileDescriptor
@@ -62,118 +40,28 @@ import javax.inject.Inject
  * This system is used instead of the usual binder interface because an [AccessibilityService] already has its own
  * binder, and it can't be changed. To access this local service, use [LocalServiceProvider].
  *
- * We need this service to be an accessibility service in order to inject the detected event on the currently
- * displayed activity. This injection is made by the [dispatchGesture] method, which is called everytime an event has
- * been detected.
+ * This is one of two hosts, and the one to use when the app has no other way to press the screen: the injection goes
+ * through [dispatchGesture]. On a device where the root path works,
+ * [com.buzbuz.smartautoclicker.service.RootClickerService] hosts the same app without appearing in the enabled
+ * accessibility services list. Everything they share lives in [ClickerServiceDelegate].
  */
 @AndroidEntryPoint
 class SmartAutoClickerService : AccessibilityService() {
 
-    private val localServiceProvider = LocalServiceProvider
-
-    private val localService: LocalService?
-        get() = localServiceProvider.localServiceInstance as? LocalService
-
-    @Inject lateinit var overlayManager: OverlayManager
-    @Inject lateinit var displayConfigManager: DisplayConfigManager
-    @Inject lateinit var smartProcessingRepository: SmartProcessingRepository
-    @Inject lateinit var dumbEngine: DumbEngine
-    @Inject lateinit var bitmapManager: BitmapRepository
-    @Inject lateinit var qualityRepository: QualityRepository
-    @Inject lateinit var qualityMetricsMonitor: QualityMetricsMonitor
-    @Inject lateinit var settingsRepository: SettingsRepository
-    @Inject lateinit var revenueRepository: IRevenueRepository
-    @Inject lateinit var tileRepository: QSTileRepository
-    @Inject lateinit var reviewRepository: ReviewRepository
-    @Inject lateinit var appComponentsProvider: AppComponentsProvider
-    @Inject lateinit var actionExecutor: AndroidActionExecutor
-    @Inject lateinit var debuggingRepository: DebuggingRepository
+    @Inject lateinit var delegate: ClickerServiceDelegate
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-
-        qualityMetricsMonitor.onServiceConnected()
-        actionExecutor.init(this)
-
-        tileRepository.setTileActionHandler(
-            object : QSTileActionHandler {
-                override fun isRunning(): Boolean = localServiceProvider.isServiceStarted()
-                override fun startDumbScenario(dumbScenario: DumbScenario) {
-                    localServiceProvider.localServiceInstance?.startDumbScenario(dumbScenario)
-                }
-                override fun startSmartScenario(resultCode: Int, data: Intent, scenario: Scenario) {
-                    localServiceProvider.localServiceInstance?.startSmartScenario(resultCode, data, scenario)
-                }
-                override fun stop() {
-                    localServiceProvider.localServiceInstance?.stop()
-                }
-            }
-        )
-
-        localServiceProvider.setLocalService(
-            LocalService(
-                context = this,
-                overlayManager = overlayManager,
-                appComponentsProvider = appComponentsProvider,
-                smartProcessingRepository = smartProcessingRepository,
-                dumbEngine = dumbEngine,
-                revenueRepository = revenueRepository,
-                settingsRepository = settingsRepository,
-                debuggingRepository = debuggingRepository,
-                onStart = ::onLocalServiceStarted,
-                onStop = ::onLocalServiceStopped,
-            )
-        )
+        delegate.onHostConnected(service = this, accessibilityService = this)
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        localServiceProvider.localServiceInstance?.apply {
-            stop()
-            release()
-        }
-        localServiceProvider.setLocalService(null)
-
-        qualityMetricsMonitor.onServiceUnbind()
-        actionExecutor.clear()
+        delegate.onHostDisconnected()
         return super.onUnbind(intent)
     }
 
-    private fun onLocalServiceStarted(scenarioId: Long, isSmart: Boolean, serviceNotification: Notification?) {
-        reviewRepository.onUserSessionStarted()
-        qualityMetricsMonitor.onServiceForegroundStart()
-
-        serviceNotification?.let {
-            startForegroundMediaProjectionServiceCompat(NotificationIds.FOREGROUND_SERVICE_NOTIFICATION_ID, it)
-        }
-        requestFilterKeyEvents(true)
-
-        displayConfigManager.startMonitoring(this)
-        tileRepository.setTileScenario(scenarioId = scenarioId, isSmart = isSmart)
-    }
-
-    private fun onLocalServiceStopped() {
-        qualityMetricsMonitor.onServiceForegroundEnd()
-        reviewRepository.onUserSessionStopped()
-        actionExecutor.resetState()
-
-        if (reviewRepository.isUserCandidateForReview()) {
-            Log.i(TAG, "User is candidate for review")
-
-            reviewRepository.getReviewActivityIntent(this)?.let { intent ->
-                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                startActivity(intent)
-            }
-        }
-
-        requestFilterKeyEvents(false)
-        stopForeground(STOP_FOREGROUND_REMOVE)
-
-        displayConfigManager.stopMonitoring()
-        bitmapManager.clearCache()
-    }
-
     override fun onKeyEvent(event: KeyEvent?): Boolean =
-        localService?.onKeyEvent(event) ?: super.onKeyEvent(event)
+        if (delegate.onKeyEvent(event)) true else super.onKeyEvent(event)
 
     /**
      * Dump the state of the service via adb.
@@ -183,25 +71,9 @@ class SmartAutoClickerService : AccessibilityService() {
         if (writer == null) return
 
         writer.append("* SmartAutoClickerService:").println()
-        writer.append(Dumpable.DUMP_DISPLAY_TAB)
-            .append("- isStarted=").append("${localService?.isStarted ?: false}; ")
-            .println()
-
-        displayConfigManager.dump(writer)
-        bitmapManager.dump(writer)
-        overlayManager.dump(writer)
-        smartProcessingRepository.dump(writer)
-        dumbEngine.dump(writer)
-        actionExecutor.dump(writer)
-        qualityRepository.dump(writer)
-
-        revenueRepository.dump(writer)
-        reviewRepository.dump(writer)
+        delegate.dump(writer)
     }
 
     override fun onInterrupt() { /* Unused */ }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* Unused */ }
 }
-
-/** Tag for the logs. */
-private const val TAG = "SmartAutoClickerService"

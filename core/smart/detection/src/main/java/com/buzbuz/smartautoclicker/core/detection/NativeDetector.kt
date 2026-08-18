@@ -57,9 +57,15 @@ class NativeDetector private constructor() : ImageDetector {
 
     override fun close() {
         if (isClosed) return
-
         isClosed = true
+
+        // Nothing was ever allocated, so there is nothing to delete. The paths that close a detector whose init()
+        // did not run are the ones cleaning up after a cancelled start, and handing the seed value to the native
+        // side has it delete an object at that address.
+        if (nativePtr <= 0) return
+
         deleteDetector()
+        nativePtr = -1
     }
 
     override fun setScreenBitmap(screenBitmap: Bitmap, metadata: String) {
@@ -71,17 +77,19 @@ class NativeDetector private constructor() : ImageDetector {
     }
 
     override fun detectCondition(
+        conditionId: Long,
         conditionBitmap: Bitmap,
         conditionWidth: Int,
         conditionHeight: Int,
         detectionArea: Rect,
         threshold: Int,
+        colorTolerance: Int,
     ): DetectionResult {
         if (isClosed) return detectionResult.copy()
 
         try {
-            detect(conditionBitmap, conditionWidth, conditionHeight, detectionArea.left, detectionArea.top,
-                detectionArea.width(), detectionArea.height(), threshold, detectionResult)
+            detect(conditionId, conditionBitmap, conditionWidth, conditionHeight, detectionArea.left, detectionArea.top,
+                detectionArea.width(), detectionArea.height(), threshold, colorTolerance, detectionResult)
         } catch (ex: Exception) {
             ex.throwWithKeys(
                 keys = mapOf(
@@ -90,6 +98,7 @@ class NativeDetector private constructor() : ImageDetector {
                     "conditionSize" to "${conditionWidth}x$conditionHeight",
                     "detectionArea" to detectionArea.toString(),
                     "threshold" to threshold.toString(),
+                    "colorTolerance" to colorTolerance.toString(),
                 ),
             )
         }
@@ -126,6 +135,7 @@ class NativeDetector private constructor() : ImageDetector {
     /**
      * Native method for detecting if the bitmap is at a specific position in the current screen bitmap.
      *
+     * @param conditionId identifies the condition across frames, see [ImageDetector.detectCondition].
      * @param conditionBitmap the condition to detect in the screen.
      * @param conditionWidth the expected width of the condition at detection time.
      * @param conditionHeight the expected height of the condition at detection time.
@@ -134,8 +144,10 @@ class NativeDetector private constructor() : ImageDetector {
      * @param width the width of the condition.
      * @param height the height of the condition.
      * @param threshold the allowed error threshold allowed for the condition.
+     * @param colorTolerance the allowed average colour gap in levels, or -1 to skip the colour check entirely.
      */
     private external fun detect(
+        conditionId: Long,
         conditionBitmap: Bitmap,
         conditionWidth: Int,
         conditionHeight: Int,
@@ -144,6 +156,7 @@ class NativeDetector private constructor() : ImageDetector {
         width: Int,
         height: Int,
         threshold: Int,
+        colorTolerance: Int,
         result: DetectionResult,
     )
 

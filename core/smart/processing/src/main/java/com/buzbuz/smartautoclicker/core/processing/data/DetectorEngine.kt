@@ -27,6 +27,7 @@ import com.buzbuz.smartautoclicker.core.base.di.Dispatcher
 import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.IO
 import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
 import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
+import com.buzbuz.smartautoclicker.core.common.actions.degradation.DegradationReporter
 import com.buzbuz.smartautoclicker.core.display.recorder.DisplayRecorder
 import com.buzbuz.smartautoclicker.core.detection.ImageDetector
 import com.buzbuz.smartautoclicker.core.detection.NativeDetector
@@ -41,12 +42,15 @@ import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingListene
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -72,6 +76,7 @@ class DetectorEngine @Inject constructor(
     private val displayRecorder: DisplayRecorder,
     private val actionExecutor: AndroidActionExecutor,
     private val settingsRepository: SettingsRepository,
+    private val degradationReporter: DegradationReporter,
     private val appComponentsProvider: AppComponentsProvider,
     private val debuggingListener: SmartProcessingListener,
 ) {
@@ -178,11 +183,28 @@ class DetectorEngine @Inject constructor(
             return
         }
 
+        /*
+         * Owned before the job starts. Creating it here but adopting it inside the
+         * coroutine leaves a window over two suspending calls where a cancellation
+         * drops the only reference to a native allocation nothing will ever free --
+         * and cancelling a start that has not got that far is exactly what launching
+         * a new job does.
+         */
+        imageDetector = detector
+
+        val scope = processingScope
+        if (scope == null) {
+            Log.e(TAG, "startDetection: no processing scope")
+            imageDetector = null
+            detector.close()
+            return
+        }
+
         _state.value = DetectorState.TRANSITIONING
 
         Log.i(TAG, "startDetection")
 
-        processingScope?.launchProcessingJob {
+        scope.launchProcessingJob {
             // Clear image cache and compute scaling info for detection
             bitmapRepository.clearCache()
 
@@ -196,7 +218,6 @@ class DetectorEngine @Inject constructor(
             )
 
             // Setup native detector
-            imageDetector = detector
             detector.init()
 
             // Setup listeners if needed
@@ -220,6 +241,7 @@ class DetectorEngine @Inject constructor(
                 bitmapSupplier = bitmapRepository::getImageConditionBitmap,
                 androidExecutor = actionExecutor,
                 unblockWorkaroundEnabled = settingsRepository.isInputBlockWorkaroundEnabled(),
+                degradationReporter = degradationReporter,
                 onStopRequested = { stopDetection() },
                 progressListener  = if (liveDebugging || generateReport) debuggingListener else null,
             )
@@ -274,12 +296,29 @@ class DetectorEngine @Inject constructor(
         processingShutdownJob = processingScope?.launch {
             Log.i(TAG, "stopDetection")
 
-            processingJob?.cancelAndJoin()
+            /*
+             * Both waits below join coroutines that may be injecting, and an injection
+             * can be parked on a pipe read that ignores the cancellation they were just
+             * handed. Joining one of those never returns, and the state stays
+             * TRANSITIONING for good: the user presses stop and nothing happens.
+             *
+             * So each join gets a deadline, and missing it escalates. Aborting the
+             * injection path closes the pipe, which is what actually ends the read, and
+             * the join that follows then completes. Costly enough to be a last resort
+             * -- the daemon has to be started again -- and still far cheaper than a
+             * scenario nobody can stop.
+             */
+            joinOrAbort("the processing loop") { processingJob?.cancelAndJoin() }
             processingJob = null
+
+            // Before closing the detector, not after: cancelling the processing job
+            // stops the ordered loop but not the background lanes, which live in a
+            // scope of their own and keep injecting until told otherwise.
+            joinOrAbort("the background lanes") { scenarioProcessor?.onScenarioEnd() }
+            scenarioProcessor = null
+
             imageDetector?.close()
             imageDetector = null
-            scenarioProcessor?.onScenarioEnd()
-            scenarioProcessor = null
             debuggingListener.onSessionEnded()
 
             scalingManager.stopScaling()
@@ -291,17 +330,58 @@ class DetectorEngine @Inject constructor(
     }
 
     /**
+     * Run one step of the shutdown, and if it does not finish in time, take away the
+     * thing it is most likely waiting on and run it again.
+     *
+     * The timeout is what makes this work: [withTimeoutOrNull] cannot end the
+     * injection itself, but it can end *this* coroutine's wait on it, which is enough
+     * to reach the abort. The second attempt then joins a coroutine whose pipe has
+     * been closed underneath it, so it returns.
+     */
+    private suspend fun joinOrAbort(what: String, step: suspend () -> Unit) {
+        if (withTimeoutOrNull(SHUTDOWN_STEP_TIMEOUT_MS) { step() } != null) return
+
+        Log.w(TAG, "Stopping $what took more than $SHUTDOWN_STEP_TIMEOUT_MS ms, aborting the injection path")
+        actionExecutor.abortPendingInjection()
+
+        if (withTimeoutOrNull(SHUTDOWN_STEP_TIMEOUT_MS) { step() } == null) {
+            // Nothing else to take away: carrying on leaks whatever is stuck, while
+            // stopping here would leave the user with a scenario that never ends.
+            Log.e(TAG, "Stopping $what did not finish even after the abort, moving on without it")
+        }
+    }
+
+    /**
      * Stop the screen recording and the detection, if any.
      *
      * First, calls [stopDetection] if the detection was active. Then, stop the screen recording and release any related
      * resources.
      */
     internal fun stopScreenRecord() {
-        if (_state.value == DetectorState.DETECTING) {
-            stopDetection()
-            stopRecording()
-        } else if (_state.value == DetectorState.RECORDING) {
-            stopRecording()
+        when (_state.value) {
+            DetectorState.DETECTING -> {
+                stopDetection()
+                stopRecording()
+            }
+
+            DetectorState.RECORDING -> stopRecording()
+
+            /*
+             * A stop landing mid start used to match neither branch and do nothing at all.
+             *
+             * Starting is not instant: the state sits here while the bitmap cache is cleared, the scaling is set up,
+             * the display is resized and the native detector is built, which on a large scenario is hundreds of
+             * milliseconds. A user pressing Play then Stop inside that window had the stop discarded -- and since
+             * the caller had already closed the overlays and dropped the notification, the scenario then started
+             * clicking with no menu, no notification, and no way left to reach it.
+             */
+            DetectorState.TRANSITIONING -> {
+                Log.w(TAG, "Stop requested while starting up, tearing down what is already running")
+                stopDetection()
+                stopRecording()
+            }
+
+            else -> Unit
         }
     }
 
@@ -314,6 +394,18 @@ class DetectorEngine @Inject constructor(
 
             displayConfigManager.removeOrientationListener(screenOrientationListener)
             displayRecorder.stopProjection()
+
+            /*
+             * A last resort, because stopDetection returns early unless the state is
+             * DETECTING: a start interrupted while still transitioning leaves a
+             * detector nothing else will ever close, and each one holds the scaled
+             * screen and every condition it had loaded.
+             */
+            imageDetector?.let { detector ->
+                Log.w(TAG, "Releasing a detector left behind by an interrupted start")
+                detector.close()
+                imageDetector = null
+            }
             _state.emit(DetectorState.CREATED)
 
             processingScope?.cancel()
@@ -338,11 +430,20 @@ class DetectorEngine @Inject constructor(
         _state.emit(DetectorState.DETECTING)
 
         var processingDurationNs: Long
-        while (processingJob?.isActive == true) {
+
+        // This coroutine's own state, not the shared field: a loop that reads the
+        // field sees whichever job started last, so an orphaned one would find the
+        // new job active and never stop.
+        ProcessingMetrics.reset()
+
+        while (currentCoroutineContext().isActive) {
             displayRecorder.acquireLatestBitmap()?.let { screenFrame ->
+                val frameWasFresh = displayRecorder.lastBitmapWasFresh
+                ProcessingMetrics.onFrameAcquired(System.nanoTime())
                 processingDurationNs = measureNanoTime {
                     scenarioProcessor?.process(screenFrame)
                 }
+                ProcessingMetrics.onPass(frameWasFresh, processingDurationNs)
 
                 // Avoid looping infinitely to quickly for nothing.
                 if (processingDurationNs < MIN_PROCESSING_DURATION_NS) {
@@ -363,6 +464,16 @@ class DetectorEngine @Inject constructor(
      * @param block the coroutine code which will be invoked in the context of the provided scope.
      */
     private fun CoroutineScope.launchProcessingJob(block: suspend CoroutineScope.() -> Unit) {
+        /*
+         * Cancelled before being replaced. Overwriting the field on its own orphans
+         * the previous loop: nothing holds a reference to cancel it any more, and it
+         * keeps running against the detector the next stop is about to close, which
+         * then reports an empty screen for every condition. Two loops also mean twice
+         * the screen matching, which on a shared device is enough to take whatever
+         * else is running down with it.
+         */
+        processingJob?.cancel()
+
         processingJob = launch(
             start = CoroutineStart.LAZY,
             block = block,
@@ -397,6 +508,15 @@ internal enum class DetectorState {
 private const val NO_IMAGE_DELAY_MS = 20L
 
 private const val MIN_PROCESSING_DURATION_NS = 1000000L
+
+/**
+ * How long one step of the shutdown may take before its wait is given up on.
+ *
+ * Longer than the gesture the loop can legitimately be finishing, so a normal stop
+ * never pays the price of the escalation; short enough that a stop button which is
+ * not working still feels like a stop button that is slow.
+ */
+private const val SHUTDOWN_STEP_TIMEOUT_MS = 4_000L
 
 /** Tag for logs. */
 private const val TAG = "DetectorEngine"

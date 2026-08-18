@@ -55,11 +55,35 @@ class OverlayManager @Inject internal constructor(
 ): Dumpable {
 
     companion object {
-        /** The type of window used for the overlays. */
-        const val OVERLAY_WINDOW_TYPE: Int = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        /**
+         * The type of window used for the overlays.
+         *
+         * Read when a window is created rather than fixed at compile time. An accessibility overlay
+         * only exists while an accessibility service is bound to hand out its token, and the point of
+         * the root injection path is to never enable that service: a service that is not enabled is
+         * absent from AccessibilityManager.getEnabledAccessibilityServiceList for every caller, which
+         * is the one thing renaming the package cannot buy.
+         *
+         * Defaults to the accessibility type, so a device with no other way in behaves as it always did.
+         */
+        var overlayWindowType: Int = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+            private set
+
+        /**
+         * Choose the window type every overlay created from now on will use.
+         *
+         * Only applies to windows added afterwards: the layout parameters are built when an overlay is
+         * created, so anything already on screen keeps the type it went up with. Call it before the
+         * first overlay of a session, never in the middle of one.
+         */
+        fun setUsesAccessibilityWindows(uses: Boolean) {
+            overlayWindowType =
+                if (uses) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+                else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        }
 
         fun AlertDialog.showAsOverlay() {
-            window?.setType(OVERLAY_WINDOW_TYPE)
+            window?.setType(overlayWindowType)
             show()
         }
     }

@@ -104,7 +104,7 @@ abstract class OverlayDialog(@StyleRes theme: Int? = null) : BaseOverlay(theme, 
             create()
 
             window?.apply {
-                setType(OverlayManager.OVERLAY_WINDOW_TYPE)
+                setType(OverlayManager.overlayWindowType)
                 setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
                 decorView.setOnTouchListener(hideSoftInputTouchListener)
             }

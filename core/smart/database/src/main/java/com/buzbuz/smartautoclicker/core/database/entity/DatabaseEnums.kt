@@ -57,6 +57,23 @@ enum class ActionType {
 
 
 /**
+ * How long a [ActionType.CLICK] or a [ActionType.SWIPE] keeps touching the screen.
+ *
+ * [SPAM] and [HOLD] carry no duration of their own: they last as long as the event
+ * that owns them is triggered, and their timings are drawn from the injection
+ * profile rather than entered by the user.
+ */
+enum class GestureMode {
+    /** One press and release, lasting the configured duration. */
+    SINGLE,
+    /** Repeated presses for as long as the condition holds. */
+    SPAM,
+    /** A single press that is not released while the condition holds. */
+    HOLD,
+}
+
+
+/**
  * Type of click position for a [ActionType.CLICK].
  * Indicates how to click on the screen for the action.
  */

@@ -17,6 +17,7 @@
 package com.buzbuz.smartautoclicker.core.domain.model.action
 
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
 
 /**
  * Pause action.
@@ -32,12 +33,13 @@ data class Pause(
     override val name: String? = null,
     override var priority: Int,
     val pauseDuration: Long? = null,
+    override val randomGroup: Int = NO_RANDOM_GROUP,
 ) : Action() {
 
     override fun isComplete(): Boolean = super.isComplete() && pauseDuration != null
 
     override fun hashCodeNoIds(): Int =
-        name.hashCode() + pauseDuration.hashCode()
+        name.hashCode() + pauseDuration.hashCode() + randomGroup.hashCode()
 
 
     override fun deepCopy(): Pause = copy(name = "" + name)

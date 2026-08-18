@@ -42,6 +42,8 @@ import com.buzbuz.smartautoclicker.feature.revenue.IRevenueRepository
 import com.buzbuz.smartautoclicker.feature.revenue.UserConsentState
 import com.buzbuz.smartautoclicker.localservice.ILocalService
 import com.buzbuz.smartautoclicker.localservice.LocalServiceProvider
+import com.buzbuz.smartautoclicker.service.AccessibilityComponentGate
+import com.buzbuz.smartautoclicker.service.RootClickerService
 
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -59,6 +61,7 @@ class ScenarioViewModel @Inject constructor(
     private val permissionController: PermissionsController,
     private val settingsRepository: SettingsRepository,
     private val appComponentsProvider: AppComponentsProvider,
+    private val accessibilityComponentGate: AccessibilityComponentGate,
 ) : ViewModel() {
 
     /** Callback upon the availability of SmartAutoClickerService. */
@@ -103,22 +106,59 @@ class ScenarioViewModel @Inject constructor(
         revenueRepository.refreshPurchases()
     }
 
+    /**
+     * Whether this run should be hosted without an accessibility service.
+     *
+     * Both halves are required. The setting alone is not enough: with no working root path there would be nothing left
+     * able to press the screen, so the mode is only ever taken up once root has answered yes at least once. That is
+     * also why the very first run of a fresh install always goes through accessibility -- nobody has asked root yet.
+     */
+    fun isHostedWithoutAccessibility(): Boolean =
+        settingsRepository.isAccessibilityFreeModeEnabled() && settingsRepository.isRootInputUsable() == true
+
     fun startPermissionFlowIfNeeded(activity: AppCompatActivity, onAllGranted: () -> Unit) {
+        val withoutAccessibility = isHostedWithoutAccessibility()
+
+        // Applied on every start rather than only when the setting changes, so a component left in the wrong state --
+        // by an install, a crash, or a version that did not know about this yet -- corrects itself.
+        accessibilityComponentGate.setAccessibilityServiceVisible(!withoutAccessibility)
+
+        // Started here rather than when a scenario loads, so the host is up by the time the user has picked one and
+        // answered the screen capture dialog. Nothing binds to it; it publishes itself through LocalServiceProvider
+        // exactly as the accessibility host does.
+        if (withoutAccessibility) RootClickerService.start(activity)
+
         permissionController.startPermissionsUiFlow(
             activity = activity,
-            permissions = listOf(
-                PermissionOverlay(),
-                PermissionAccessibilityService(
-                    componentName = appComponentsProvider.klickrServiceComponentName,
-                    isServiceRunning = { LocalServiceProvider.isServiceStarted() },
-                ),
-                PermissionPostNotification(optional = true),
-            ),
+            permissions = buildList {
+                // Mandatory in both modes now, and load bearing in this one: without an accessibility service there is
+                // no accessibility overlay either, so every window the app shows is an ordinary application overlay.
+                add(PermissionOverlay())
+
+                // Asking for it here would ask the user to undo the very thing the mode is for.
+                if (!withoutAccessibility) {
+                    add(
+                        PermissionAccessibilityService(
+                            componentName = appComponentsProvider.klickrServiceComponentName,
+                            isServiceRunning = { LocalServiceProvider.isServiceStarted() },
+                        )
+                    )
+                }
+
+                add(PermissionPostNotification(optional = true))
+            },
             onAllGranted = onAllGranted,
         )
     }
 
     fun startTroubleshootingFlowIfNeeded(activity: FragmentActivity, onCompleted: () -> Unit) {
+        // That dialog exists to explain why the accessibility permission keeps disappearing. Running without it on
+        // purpose is not that problem, and offering the explanation anyway teaches the user to distrust a working run.
+        if (isHostedWithoutAccessibility()) {
+            onCompleted()
+            return
+        }
+
         qualityRepository.startTroubleshootingUiFlowIfNeeded(activity, onCompleted)
     }
 

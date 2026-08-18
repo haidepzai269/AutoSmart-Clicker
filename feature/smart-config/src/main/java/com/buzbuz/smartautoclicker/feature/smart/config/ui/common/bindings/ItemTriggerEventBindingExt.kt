@@ -16,6 +16,8 @@
  */
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.common.bindings
 
+import android.view.View
+
 import com.buzbuz.smartautoclicker.core.base.extensions.getThemeColor
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.R
@@ -40,6 +42,11 @@ fun ItemTriggerEventBinding.bind(item: UiTriggerEvent, itemClickedListener: (Tri
 
     textEnabled.setText(item.enabledOnStartTextRes)
     iconEnabled.setImageResource(item.enabledOnStartIconRes)
+
+    checkboxSelection.apply {
+        visibility = if (item.selectionMode) View.VISIBLE else View.GONE
+        isChecked = item.isSelected
+    }
 
     root.setOnClickListener { itemClickedListener(item.event) }
 }

@@ -118,6 +118,13 @@ data class ActionEntity(
     @ColumnInfo(name = "priority") var priority: Int = 0,
     @ColumnInfo(name = "name") val name: String,
     @ColumnInfo(name = "type") val type: ActionType,
+    /**
+     * Which set of interchangeable actions this one belongs to, or 0 for none.
+     *
+     * Only the gesture types read it. It sits here in the shared part of the entity rather than in one of the type
+     * blocks below because a group is a relation between actions, not a property of being a click.
+     */
+    @ColumnInfo(name = "random_group", defaultValue = "0") val randomGroup: Int = 0,
 
     // ActionType.CLICK
     @ColumnInfo(name = "clickPositionType") val clickPositionType: ClickPositionType? = null,
@@ -130,6 +137,8 @@ data class ActionEntity(
     @ColumnInfo(name = "click_offset_range_x") val clickOffsetRangeX: Int? = null,
     @ColumnInfo(name = "click_offset_range_y") val clickOffsetRangeY: Int? = null,
     @ColumnInfo(name = "track_index") val trackIndex: Int? = 1,
+    /** Null on rows written before the mode existed, which are all single presses. */
+    @ColumnInfo(name = "gesture_mode") val gestureMode: GestureMode? = null,
 
     // ActionType.CLICK — Random zone
     @ColumnInfo(name = "click_zone_type") val clickZoneType: ZoneType? = null,

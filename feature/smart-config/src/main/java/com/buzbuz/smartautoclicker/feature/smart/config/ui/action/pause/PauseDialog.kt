@@ -16,6 +16,10 @@
  */
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.action.pause
 
+import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setDescription
+import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setTitle
+import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnClickListener
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showRandomGroupDialog
 import android.text.InputFilter
 import android.text.InputType
 import android.util.Log
@@ -101,6 +105,15 @@ class PauseDialog(
                 items = timeUnitDropdownItems,
                 onItemSelected = viewModel::setTimeUnit,
             )
+        
+            fieldRandomGroup.apply {
+                setTitle(context.getString(R.string.field_random_group_title))
+                setOnClickListener {
+                    debounceUserInteraction {
+                        context.showRandomGroupDialog(viewModel.getRandomGroup(), viewModel::setRandomGroup)
+                    }
+                }
+            }
         }
 
         return viewBinding.root
@@ -120,6 +133,7 @@ class PauseDialog(
                 launch { viewModel.pauseDurationError.collect(viewBinding.editPauseDurationLayout::setError)}
                 launch { viewModel.selectedUnitItem.collect(viewBinding.timeUnitField::setSelectedItem) }
                 launch { viewModel.isValidAction.collect(::updateSaveButton) }
+                launch { viewModel.randomGroupDescription.collect(viewBinding.fieldRandomGroup::setDescription) }
             }
         }
     }

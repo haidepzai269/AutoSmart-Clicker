@@ -111,6 +111,18 @@ internal class ScenarioEditor {
     fun deleteEditedEvent() =
         currentEventEditor.value?.deleteEditedItem()
 
+    fun deleteImageEvents(events: Collection<ImageEvent>) =
+        imageEventsEditor.deleteEvents(events)
+
+    fun deleteTriggerEvents(events: Collection<TriggerEvent>) =
+        triggerEventsEditor.deleteEvents(events)
+
+    fun setImageEventsEnabledOnStart(events: Collection<ImageEvent>, enabledOnStart: Boolean) =
+        imageEventsEditor.setEventsEnabledOnStart(events, enabledOnStart)
+
+    fun setTriggerEventsEnabledOnStart(events: Collection<TriggerEvent>, enabledOnStart: Boolean) =
+        triggerEventsEditor.setEventsEnabledOnStart(events, enabledOnStart)
+
     fun stopEventEdition() {
         currentEventEditor.value?.stopItemEdition()
         _currentEventEditor.value = null
@@ -143,6 +155,12 @@ internal class ScenarioEditor {
 
     fun getEditedImageEventsCount(): Int =
         imageEventsEditor.editedList.value?.size ?: 0
+
+    fun getEditedImageEvents(): List<ImageEvent> =
+        imageEventsEditor.editedList.value ?: emptyList()
+
+    fun getEditedTriggerEvents(): List<TriggerEvent> =
+        triggerEventsEditor.editedList.value ?: emptyList()
 
     private fun deleteAllReferencesToEvent(event: Event) {
         imageEventsEditor.deleteAllEventToggleReferencing(event)

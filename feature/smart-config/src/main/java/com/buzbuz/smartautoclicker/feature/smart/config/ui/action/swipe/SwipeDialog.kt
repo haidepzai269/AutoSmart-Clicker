@@ -16,6 +16,7 @@
  */
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.action.swipe
 
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showRandomGroupDialog
 import android.graphics.Point
 import android.text.InputFilter
 import android.text.InputType
@@ -62,6 +63,7 @@ import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.SwipeDescri
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.OnActionConfigCompleteListener
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.ActionTrackDropdownItem
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.GestureModeDropdownItem
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.toRandomZone
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.toZoneResult
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showCloseWithoutSavingDialog
@@ -121,6 +123,12 @@ class SwipeDialog(
                 label = context.getString(R.string.dropdown_swipe_type_label),
                 items = SwipeTypeDropdownItem.items,
                 onItemSelected = viewModel::setSwipeType,
+            )
+
+            fieldGestureMode.setItems(
+                label = context.getString(R.string.dropdown_gesture_mode_label),
+                items = GestureModeDropdownItem.items,
+                onItemSelected = viewModel::setGestureMode,
             )
 
             fieldTrack.setItems(
@@ -184,9 +192,24 @@ class SwipeDialog(
                     )
                 }
             }
+        
+            fieldRandomGroup.apply {
+                setTitle(context.getString(R.string.field_random_group_title))
+                setOnClickListener {
+                    debounceUserInteraction {
+                        context.showRandomGroupDialog(viewModel.getRandomGroup(), viewModel::setRandomGroup)
+                    }
+                }
+            }
         }
 
         return viewBinding.root
+    }
+
+    private fun updateDurationVisibility(isVisible: Boolean) {
+        // Hidden rather than disabled: in spam and hold the timings come from the
+        // injection profile, so a greyed out box would still suggest it matters.
+        viewBinding.fieldSwipeDuration.root.visibility = if (isVisible) View.VISIBLE else View.GONE
     }
 
     override fun onDialogCreated(dialog: BottomSheetDialog) {
@@ -203,10 +226,13 @@ class SwipeDialog(
                 launch { viewModel.swipeDurationError.collect(viewBinding.fieldSwipeDuration::setError)}
                 launch { viewModel.swipeTypeItem.collect(viewBinding.fieldSwipeType::setSelectedItem) }
                 launch { viewModel.trackItem.collect(viewBinding.fieldTrack::setSelectedItem) }
+                launch { viewModel.gestureModeItem.collect(viewBinding.fieldGestureMode::setSelectedItem) }
+                launch { viewModel.isDurationVisible.collect(::updateDurationVisibility) }
                 launch { viewModel.positions.collect(::updateSwipePositionsField) }
                 launch { viewModel.fromPositionUi.collect(::updateFromPositionUiState) }
                 launch { viewModel.toPositionStateUi.collect(::updateToPositionUiState) }
                 launch { viewModel.isValidAction.collect(::updateSaveButton) }
+                launch { viewModel.randomGroupDescription.collect(viewBinding.fieldRandomGroup::setDescription) }
             }
         }
     }

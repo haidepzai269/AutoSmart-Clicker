@@ -84,6 +84,17 @@ internal class DebugEngine @Inject constructor(
     private val _lastEventProcessed: MutableStateFlow<DebugLiveEventOccurrence?> = MutableStateFlow(null)
     val lastEventProcessed: StateFlow<DebugLiveEventOccurrence?> = _lastEventProcessed
 
+    /**
+     * The Events that matched most recently, newest first, one entry per Event.
+     *
+     * [lastEventProcessed] can only ever describe one, so a scenario where several
+     * Events match on the same pass shows whichever happened to be processed last
+     * and hides the rest -- which reads as those Events not running at all.
+     */
+    private val _recentEventsFulfilled: MutableStateFlow<List<DebugLiveEventOccurrence>> =
+        MutableStateFlow(emptyList())
+    val recentEventsFulfilled: StateFlow<List<DebugLiveEventOccurrence>> = _recentEventsFulfilled
+
 
     override fun onSessionStarted(
         scenario: Scenario,
@@ -145,6 +156,18 @@ internal class DebugEngine @Inject constructor(
                     )
                 }
             }
+
+            if (fulfilled) _lastEventProcessed.value?.let(::recordFulfilled)
+        }
+    }
+
+    /** Keep [occurrence] at the head of the recent list, replacing any earlier entry for the same Event. */
+    private fun recordFulfilled(occurrence: DebugLiveEventOccurrence) {
+        _recentEventsFulfilled.update { current ->
+            buildList {
+                add(occurrence)
+                addAll(current.filter { it.event.id != occurrence.event.id })
+            }.take(MAX_RECENT_EVENTS)
         }
     }
 
@@ -242,6 +265,7 @@ internal class DebugEngine @Inject constructor(
             eventOccurrencesRecorder.reset()
             imgConditionOccurrenceRecorder.reset()
             _lastEventProcessed.value = null
+            _recentEventsFulfilled.value = emptyList()
             _isDebuggingSession.value = false
             isReportEnabled = false
             shouldGenerateLiveEvents= false
@@ -325,4 +349,12 @@ private fun ProcessedConditionResult.Image.getDetectionArea(): Rect? {
         pos.x + halfWidth,
         pos.y + halfHeight,
     )
-}
+}/**
+ * Events kept in the recent list.
+ *
+ * Two, because that is what the panel can show without shrinking the rows past
+ * reading size, and because two is what the question usually is: what is holding
+ * the screen, and what just fired.
+ */
+private const val MAX_RECENT_EVENTS = 2
+

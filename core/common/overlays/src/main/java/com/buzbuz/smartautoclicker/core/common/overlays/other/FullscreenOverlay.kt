@@ -38,11 +38,16 @@ abstract class FullscreenOverlay(@StyleRes theme: Int? = null) : BaseOverlay(the
     private val viewLayoutParams: WindowManager.LayoutParams = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.MATCH_PARENT,
-        OverlayManager.OVERLAY_WINDOW_TYPE,
+        OverlayManager.overlayWindowType,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                // Without this, whichever window took the first contact keeps every later one: while a scenario
+                // holds a contact, the user's press on Stop never arrives and the app looks frozen. Android only
+                // splits when EVERY window taking part in the gesture carries the flag, so it has to be on this
+                // one and on the fullscreen overlay both -- one missing and neither gets it.
+                WindowManager.LayoutParams.FLAG_SPLIT_TOUCH,
         PixelFormat.TRANSLUCENT,
     )
 

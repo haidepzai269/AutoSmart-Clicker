@@ -24,7 +24,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
 
+import com.buzbuz.smartautoclicker.core.domain.IRepository
+import com.buzbuz.smartautoclicker.core.domain.model.action.Click
+import com.buzbuz.smartautoclicker.core.domain.model.action.GestureMode
+import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
+import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
+import com.buzbuz.smartautoclicker.core.settings.SettingsRepository
+import com.buzbuz.smartautoclicker.core.settings.autostop.AutoStopTimer
+import com.buzbuz.smartautoclicker.core.settings.autostop.NO_AUTO_STOP
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
 import com.buzbuz.smartautoclicker.feature.revenue.IRevenueRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
@@ -57,7 +65,42 @@ class MainMenuModel @Inject constructor(
     private val revenueRepository: IRevenueRepository,
     private val monitoredViewsManager: MonitoredViewsManager,
     private val debuggingRepository: DebuggingRepository,
+    private val repository: IRepository,
+    private val settingsRepository: SettingsRepository,
+    private val autoStopTimer: AutoStopTimer,
 ) : ViewModel() {
+
+    /**
+     * State of the shutdown timer, for the menu button.
+     *
+     * Two different things on purpose: what the user picked survives across runs and is what the picker shows, while
+     * the remaining time only exists during a run. Reading one for the other is how a button ends up claiming a timer
+     * is running when nothing is armed.
+     */
+    val autoStopState: StateFlow<AutoStopUiState> = combine(
+        settingsRepository.autoStopDurationMsFlow,
+        autoStopTimer.remainingMs,
+    ) { selectedDuration, remaining ->
+        AutoStopUiState(selectedDurationMs = selectedDuration, remainingMs = remaining)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoStopUiState())
+
+    /** @return the duration currently selected by the user, in milliseconds. 0 when the timer is off. */
+    fun getAutoStopDurationMs(): Long = settingsRepository.autoStopDurationMs()
+
+    /**
+     * Pick how long a scenario may run before the app closes itself.
+     * Applies to the run in progress as well, so the choice is never one run late.
+     */
+    fun setAutoStopDurationMs(durationMs: Long) {
+        settingsRepository.setAutoStopDurationMs(durationMs)
+        autoStopTimer.arm(durationMs)
+        autoStopTimer.setRunning(smartProcessingRepository.isRunning())
+    }
+
+    /** Grant more time to a running countdown. */
+    fun addAutoStopTime() {
+        autoStopTimer.addTime()
+    }
 
     private val scenarioDbId: StateFlow<Long?> = smartProcessingRepository.scenarioId
         .map { it?.databaseId }
@@ -95,6 +138,24 @@ class MainMenuModel @Inject constructor(
     ) { canStartDetection, isSynchronized, isProjectionStarted ->
         (canStartDetection || !isProjectionStarted) && isSynchronized
     }
+
+    /**
+     * How many actions of this scenario ask for something this device cannot do.
+     *
+     * Zero whenever root availability is unknown, which is not the same as available: warning from
+     * a guess is worse than not warning, and the state reads unknown on a rooted device that has
+     * not been asked yet.
+     *
+     * Kept as a flow rather than counted when the button is pressed so the check at that moment
+     * stays synchronous, like the other pre-flight checks around it.
+     */
+    val unsupportedActionCount: StateFlow<Int> = combine(
+        scenarioDbId,
+        settingsRepository.isRootInputUsableFlow,
+    ) { scenarioId, rootAvailable ->
+        if (scenarioId == null || rootAvailable != false) 0
+        else countRootRequiringActions(scenarioId)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     /** Tells if the detector can't work due to a native library load error. */
     val nativeLibError: Flow<Boolean> = smartProcessingRepository.detectionState
@@ -201,6 +262,35 @@ class MainMenuModel @Inject constructor(
     fun setStopWithVolumeDownDontShowAgain(): Unit =
         tutorialRepository.setStopWithVolumeDownDontShowAgain()
 
+    fun shouldShowDegradationWarningDialog(): Boolean =
+        detectionState.value == UiState.Idle &&
+                unsupportedActionCount.value > 0 &&
+                !settingsRepository.isDegradationWarningDismissed()
+
+    fun setDegradationWarningDontShowAgain(): Unit =
+        settingsRepository.setDegradationWarningDismissed()
+
+    /**
+     * Actions that only the root injection path can carry out.
+     *
+     * Only hold: it is the one mode with no accessibility equivalent, because a GestureDescription
+     * always carries its own release. Spam runs on either path, just less precisely.
+     */
+    private suspend fun countRootRequiringActions(scenarioId: Long): Int {
+        val events: List<Event> =
+            repository.getImageEvents(scenarioId) + repository.getTriggerEvents(scenarioId)
+
+        return events.sumOf { event ->
+            event.actions.count { action ->
+                when (action) {
+                    is Click -> action.gestureMode == GestureMode.HOLD
+                    is Swipe -> action.gestureMode == GestureMode.HOLD
+                    else -> false
+                }
+            }
+        }
+    }
+
     private fun UserBillingState.isAdRequested(): Boolean =
         this == UserBillingState.AD_REQUESTED
 }
@@ -208,6 +298,19 @@ class MainMenuModel @Inject constructor(
 sealed class UiState {
     data object Detecting: UiState()
     data object Idle: UiState()
+}
+
+/**
+ * State of the shutdown timer for the menu button.
+ *
+ * @param selectedDurationMs what the user picked, kept across runs. 0 when the timer is off.
+ * @param remainingMs time left in the current run, null when nothing is counting.
+ */
+data class AutoStopUiState(
+    val selectedDurationMs: Long = NO_AUTO_STOP,
+    val remainingMs: Long? = null,
+) {
+    val isArmed: Boolean get() = remainingMs != null
 }
 
 private const val TAG = "MainMenuViewModel"

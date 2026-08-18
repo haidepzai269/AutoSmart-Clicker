@@ -137,9 +137,16 @@
     <string name="field_input_block_workaround_title">Unblock touch screen</string>
     <string name="field_input_block_workaround_desc">On Pixel Devices With Android 15, using an auto clicker can block the touch screen.\nTo unblock it, you need to touch the screen with multiple fingers at the same time. This setting tries to simulate this every 10s.</string>
 
+    <string name="field_root_input_title">Native touch injection</string>
+    <string name="field_root_input_desc">When root is available, inject touches directly into the touchscreen driver instead of the accessibility service. Gives full control over the timing and shape of every touch. Has no effect on a device without root.</string>
+
+    <string name="field_accessibility_free_title">Run without accessibility</string>
+    <string name="field_accessibility_free_desc">Host the app on an ordinary service instead of an accessibility one, so it no longer appears in the list of enabled accessibility services that any app can read. Needs native touch injection to work, and gives up the touch fallback, the Back/Home/Recents actions and writing text.\n\nRestart the device after changing this: the system caches the list of installed accessibility services, so the app only disappears from the accessibility settings screen on the next boot.</string>
+
     <string name="field_privacy">Privacy settings</string>
     <string name="field_remove_ads">Remove ads</string>
     <string name="field_troubleshooting">Troubleshooting</string>
+    <string name="field_diagnostics">Device diagnostics</string>
 
 
     <!-- Legacy condition migration dialog  ======================================================================== -->
@@ -154,4 +161,14 @@
     <string name="button_condition_migration_running">Migrating</string>
     <string name="button_condition_migration_finished">OK</string>
 
+
+    <string name="toast_root_input_granted">Root access granted. Native touch is ready.</string>
+    <string name="toast_root_input_denied">Root access refused. Native touch stays off; gestures use the accessibility path.</string>
+
+
+    <!-- Device diagnostics  ======================================================================================= -->
+    <string name="dialog_diagnostics_title">Device diagnostics</string>
+    <string name="dialog_diagnostics_desc">What this device lets the app do. Copy this into a bug report rather than describing it.</string>
+    <string name="button_diagnostics_copy">Copy</string>
+    <string name="toast_diagnostics_copied">Diagnostics copied to the clipboard.</string>
 </resources>

@@ -22,6 +22,7 @@ import android.content.res.Resources
 import android.graphics.Point
 import android.os.Build
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -43,10 +44,12 @@ import dagger.hilt.android.testing.HiltTestApplication
 import io.mockk.every
 import io.mockk.mockkStatic
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mock
 import org.mockito.Mockito.*
@@ -281,6 +284,39 @@ class OverlayMenuTests {
         overlayMenuController.create(mockContext)
 
         verify(moveItem).setOnTouchListener(any())
+    }
+
+    /**
+     * Pressing the move item must not reach for the layout params of the view the menu
+     * was built from.
+     *
+     * The window holds a guard wrapped around that view, so its params belong to the
+     * guard and not to the window. Reading them as the window's threw from inside the
+     * touch listener, and an exception there takes the service down: the menu vanished
+     * on the first press of the move button, before any drag had begun.
+     */
+    @Test
+    fun moveItemTouch_pressIsHandledWithoutThrowing() {
+        overlayMenuController = OverlayMenuTestImpl(overlayMenuControllerImpl)
+        val moveItem = createMockMenuItemView(R.id.btn_move)
+        val menuItems = sequenceOf(
+            createMockMenuItemView(),
+            moveItem,
+            createMockMenuItemView()
+        )
+        mockViewsFromImpl(createMockMenuView(menuItems))
+
+        overlayMenuController.create(mockContext)
+
+        val listener = ArgumentCaptor.forClass(View.OnTouchListener::class.java)
+        verify(moveItem).setOnTouchListener(listener.capture())
+
+        val press = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        try {
+            assertTrue(listener.value.onTouch(moveItem, press))
+        } finally {
+            press.recycle()
+        }
     }
 
     @Test

@@ -62,6 +62,38 @@ internal abstract class EventsEditor<Item : Event, ChildCondition : Condition>(
         super.stopItemEdition()
     }
 
+    /**
+     * Delete a batch of events from the edited list.
+     *
+     * Each event is removed the exact same way [deleteEditedItem] removes a single one: [onDeleteEvent] drops it from
+     * this list and strips every [ToggleEvent] reference to it, in this editor and in the other one.
+     */
+    fun deleteEvents(events: Collection<Item>) {
+        if (events.isEmpty()) return
+        editedList.value ?: return
+
+        events.forEach(onDeleteEvent)
+    }
+
+    /**
+     * Update the enabled on start state of a batch of events.
+     * Events not found in the edited list are ignored, events already in the requested state are left untouched.
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun setEventsEnabledOnStart(events: Collection<Item>, enabledOnStart: Boolean) {
+        if (events.isEmpty()) return
+        val currentEvents = editedList.value ?: return
+
+        val updatedIds = events.mapTo(mutableSetOf()) { it.id }
+        updateList(
+            currentEvents.map { event ->
+                if (event.id in updatedIds && event.enabledOnStart != enabledOnStart)
+                    event.copyBase(enabledOnStart = enabledOnStart) as Item
+                else event
+            }
+        )
+    }
+
     fun deleteAllEventToggleReferencing(event: Event) {
         val events = editedList.value ?: return
 

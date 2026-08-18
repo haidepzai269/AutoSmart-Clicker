@@ -22,16 +22,20 @@
 using namespace smartautoclicker;
 
 
-void ScreenImage::processNewData(std::unique_ptr<cv::Mat> newData, const char* metricsTag) {
-    if (!newData || newData->empty() || requiresCorrection(metricsTag)) return;
+bool ScreenImage::processNewData(std::unique_ptr<cv::Mat> newData, const char* metricsTag) {
+    if (!newData || newData->empty() || requiresCorrection(metricsTag)) return false;
 
     this->colorMat = std::move(newData);
+    cv::cvtColor(*colorMat, *matchMat, cv::COLOR_RGBA2RGB);
+    // One extra conversion of the whole screen, once per frame, against three quarters of the work saved on every
+    // full screen search that frame performs.
     cv::cvtColor(*colorMat, *grayMat, cv::COLOR_RGBA2GRAY);
+    return true;
 }
 
-cv::Mat ScreenImage::cropColor(const cv::Rect &roi) const {
-    if (!this->colorMat || this->colorMat->empty()) return {};
-    return cropMat(*this->colorMat, roi);
+cv::Mat ScreenImage::cropMatch(const cv::Rect &roi) const {
+    if (!this->matchMat || this->matchMat->empty()) return {};
+    return cropMat(*this->matchMat, roi);
 }
 
 cv::Mat ScreenImage::cropGray(const cv::Rect &roi) const {

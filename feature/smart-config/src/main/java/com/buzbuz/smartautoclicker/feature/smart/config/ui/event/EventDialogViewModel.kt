@@ -28,13 +28,19 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
+import com.buzbuz.smartautoclicker.core.domain.model.action.Click
+import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
+import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
 import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.settings.SettingsRepository
 import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewsManager
 import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewType
+import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.action.getIconRes
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.getRandomGroupDescription
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiImageCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.getIconRes
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.toUiImageCondition
@@ -125,6 +131,39 @@ class EventDialogViewModel @Inject constructor(
         .filterIsInstance<ImageEvent>()
         .map { event -> event.keepDetecting }
 
+    val humanReaction: Flow<Boolean> = configuredEvent
+        .filterIsInstance<ImageEvent>()
+        .map { event -> event.humanReaction }
+
+    val backgroundLane: Flow<Boolean> = configuredEvent
+        .filterIsInstance<ImageEvent>()
+        .map { event -> event.backgroundLane }
+
+    /** A trigger Event has no ordered loop to be an alternative in, and a background one has left it. */
+    val isRandomGroupAvailable: Flow<Boolean> = configuredEvent
+        .map { event -> event is ImageEvent && !event.backgroundLane }
+
+    val randomGroupDescription: Flow<String> = configuredEvent
+        .filterIsInstance<ImageEvent>()
+        .map { event ->
+            context.getRandomGroupDescription(
+                group = event.randomGroup,
+                otherMemberNames = editionRepository.getEditedImageEvents()
+                    .filter { other -> other.randomGroup == event.randomGroup && other.id != event.id }
+                    .map { other -> other.name },
+                noneRes = R.string.field_event_random_group_none,
+            )
+        }
+
+    /**
+     * A background Event injects outside the ordered loop, so it must not reach the
+     * state the loop is walking through: toggling an Event or changing a counter
+     * from there produces results that depend on which coroutine got there first.
+     */
+    val canRunInBackground: Flow<Boolean> = configuredEvent
+        .filterIsInstance<ImageEvent>()
+        .map { event -> event.actions.all(::isBackgroundSafe) }
+
     val canTryEvent: Flow<Boolean> = configuredEvent
         .filterIsInstance<ImageEvent>()
         .map { it.isComplete() }
@@ -171,6 +210,38 @@ class EventDialogViewModel @Inject constructor(
             else oldValue
         }
     }
+
+    fun toggleHumanReactionState() {
+        updateEditedEvent { oldValue ->
+            if (oldValue is ImageEvent) oldValue.copy(humanReaction = !oldValue.humanReaction)
+            else oldValue
+        }
+    }
+
+    fun toggleBackgroundLaneState() {
+        updateEditedEvent { oldValue ->
+            if (oldValue !is ImageEvent) oldValue
+            else if (oldValue.backgroundLane) oldValue.copy(backgroundLane = false)
+            else if (!oldValue.actions.all(::isBackgroundSafe)) oldValue
+            // A background Event is outside the sequence, so the three flags that place
+            // an Event within it stop meaning anything and are cleared rather than
+            // left on screen saying something untrue.
+            else oldValue.copy(backgroundLane = true, keepDetecting = false, randomGroup = NO_RANDOM_GROUP)
+        }
+    }
+
+    fun getRandomGroup(): Int =
+        editionRepository.editionState.getEditedEvent<ImageEvent>()?.randomGroup ?: NO_RANDOM_GROUP
+
+    fun setRandomGroup(group: Int) {
+        updateEditedEvent { oldValue ->
+            if (oldValue is ImageEvent) oldValue.copy(randomGroup = group)
+            else oldValue
+        }
+    }
+
+    private fun isBackgroundSafe(action: Action): Boolean =
+        action is Click || action is Swipe || action is Pause
 
     fun isLegacyActionUiEnabled(): Boolean =
         settingsRepository.isLegacyActionUiEnabled()

@@ -16,6 +16,9 @@
  */
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.action.click
 
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
+import com.buzbuz.smartautoclicker.core.domain.model.action.Action
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.getRandomGroupDescription
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
@@ -39,6 +42,7 @@ import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewType
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.ActionTrackDropdownItem
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.GestureModeDropdownItem
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiImageCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.toUiImageCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.utils.getEventConfigPreferences
@@ -55,6 +59,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import com.buzbuz.smartautoclicker.core.settings.SettingsRepository
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -74,6 +79,7 @@ class ClickViewModel @Inject constructor(
     private val bitmapRepository: BitmapRepository,
     private val editionRepository: EditionRepository,
     private val monitoredViewsManager: MonitoredViewsManager,
+    settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     /** Event configuration shared preferences. */
@@ -122,6 +128,24 @@ class ClickViewModel @Inject constructor(
 
     val trackItem: Flow<ActionTrackDropdownItem> = configuredClick
         .map { ActionTrackDropdownItem.fromTrackIndex(it.trackIndex) }
+
+    /**
+     * The selected mode, told what this device can do so Hold can say when it cannot run here.
+     *
+     * The prediction half of the story, and allowed to be imprecise: it warns from what was
+     * recorded last time root was asked for, which can be out of date or unknown. What actually
+     * happened during a run is counted separately, by the executor, at the point it happens.
+     */
+    val gestureModeItem: Flow<GestureModeDropdownItem> = combine(
+        configuredClick,
+        settingsRepository.isRootInputUsableFlow,
+    ) { click, rootAvailable ->
+        GestureModeDropdownItem.fromMode(click.gestureMode, rootAvailable)
+    }
+
+    /** Only the single press mode asks the user for a duration. */
+    val isDurationVisible: Flow<Boolean> = configuredClick
+        .map { it.gestureMode.needsDuration }
 
     val availableConditions: StateFlow<List<UiImageCondition>> = editionRepository.editionState.editedEventImageConditionsState
         .map { editedConditions ->
@@ -172,6 +196,32 @@ class ClickViewModel @Inject constructor(
      * Set the name of the click.
      * @param name the new name.
      */
+        /**
+     * Which alternatives this Action is drawn against, and who the others are.
+     *
+     * Named rather than lettered only: "Group A" alone would make the user open every other Action of the Event to
+     * find out what it is an alternative to.
+     */
+    val randomGroupDescription: Flow<String> = configuredClick
+        .map { action ->
+            context.getRandomGroupDescription(
+                group = action.randomGroup,
+                otherMemberNames = (editionRepository.editionState.getEditedEventActions<Action>() ?: emptyList())
+                    .filter { other -> other.randomGroup == action.randomGroup && other.id != action.id }
+                    .map { other -> other.name ?: "" },
+                noneRes = R.string.field_action_random_group_none,
+            )
+        }
+
+    fun getRandomGroup(): Int =
+        editionRepository.editionState.getEditedAction<Click>()?.randomGroup ?: NO_RANDOM_GROUP
+
+    fun setRandomGroup(group: Int) {
+        editionRepository.editionState.getEditedAction<Click>()?.let { action ->
+            editionRepository.updateEditedAction(action.copy(randomGroup = group))
+        }
+    }
+
     fun setName(name: String) {
         editionRepository.editionState.getEditedAction<Click>()?.let { click ->
             editionRepository.updateEditedAction(click.copy(name = "" + name))
@@ -219,6 +269,12 @@ class ClickViewModel @Inject constructor(
     fun setPressDuration(durationMs: Long?) {
         editionRepository.editionState.getEditedAction<Click>()?.let { click ->
             editionRepository.updateEditedAction(click.copy(pressDuration = durationMs))
+        }
+    }
+
+    fun setGestureMode(modeItem: GestureModeDropdownItem) {
+        editionRepository.editionState.getEditedAction<Click>()?.let { action ->
+            editionRepository.updateEditedAction(action.copy(gestureMode = modeItem.mode))
         }
     }
 

@@ -20,6 +20,7 @@ import com.buzbuz.smartautoclicker.core.base.interfaces.Identifiable
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.base.interfaces.Completable
 import com.buzbuz.smartautoclicker.core.base.interfaces.Prioritizable
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
 
 /** Base for for all possible actions for an Event. */
 sealed class Action : Identifiable, Completable, Prioritizable {
@@ -28,6 +29,18 @@ sealed class Action : Identifiable, Completable, Prioritizable {
     abstract val eventId: Identifier
     /** The name of the action. */
     abstract val name: String?
+
+    /**
+     * The set of interchangeable actions this one belongs to, or [NO_RANDOM_GROUP] for none.
+     *
+     * Actions of the same group are alternatives for one step of the sequence, and exactly one of them runs per
+     * execution -- redrawn every time, because unlike an Event answering a screen that stays up, an execution of an
+     * Event is one whole decision that starts and ends.
+     *
+     * Open with a default rather than abstract: the alternatives worth having are gestures, and forcing the other
+     * seven action types to carry a field they never use would be seven lies in the model for one honest one.
+     */
+    open val randomGroup: Int get() = NO_RANDOM_GROUP
 
     /** @return true if this action is complete and can be transformed into its entity. */
     override fun isComplete(): Boolean = name != null

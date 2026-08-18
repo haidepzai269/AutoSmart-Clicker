@@ -26,12 +26,15 @@ import android.util.Log
 import com.buzbuz.smartautoclicker.core.base.workarounds.UnblockGestureScheduler
 import com.buzbuz.smartautoclicker.core.base.workarounds.buildUnblockGesture
 import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
+import com.buzbuz.smartautoclicker.core.common.actions.degradation.DegradationKind
+import com.buzbuz.smartautoclicker.core.common.actions.degradation.DegradationReporter
 import com.buzbuz.smartautoclicker.core.base.extensions.nextIntInOffset
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.bounce
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.curve
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.line
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.moveTo
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.zigzag
+import com.buzbuz.smartautoclicker.core.common.actions.gesture.ParallelGestureBatch
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.ParallelGestureBatchBuilder
 import com.buzbuz.smartautoclicker.core.common.actions.model.ActionNotificationRequest
 import com.buzbuz.smartautoclicker.core.common.actions.text.findCounterReferences
@@ -41,11 +44,13 @@ import com.buzbuz.smartautoclicker.core.domain.model.CounterOperationValue
 import com.buzbuz.smartautoclicker.core.domain.model.OR
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
+import com.buzbuz.smartautoclicker.core.domain.model.action.GestureMode
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
 import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
 import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
 import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
+import com.buzbuz.smartautoclicker.core.domain.model.action.RandomZone
 import com.buzbuz.smartautoclicker.core.domain.model.action.SetText
 import com.buzbuz.smartautoclicker.core.domain.model.action.SystemAction
 import com.buzbuz.smartautoclicker.core.domain.model.action.intent.putDomainExtra
@@ -55,8 +60,12 @@ import com.buzbuz.smartautoclicker.core.processing.data.processor.state.Processi
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
+import kotlin.random.asKotlinRandom
 
 /**
  * Execute the actions of an event.
@@ -70,14 +79,41 @@ internal class ActionExecutor(
     private val processingState: ProcessingState,
     randomize: Boolean,
     unblockWorkaroundEnabled: Boolean = false,
+    private val degradationReporter: DegradationReporter? = null,
 ) {
 
     init { androidExecutor.resetState() }
 
+    /*
+     * Backed by java.util.Random rather than the Kotlin default, which keeps its
+     * state in a plain field. A background lane and the ordered loop now draw from
+     * these at the same time, and two threads sharing an unsynchronised generator
+     * do not crash: they return correlated values. That would show up as injected
+     * positions clustering in a way a hand never does, which is the one thing the
+     * randomisation exists to avoid.
+     */
     private val random: Random? =
-        if (randomize) Random(System.currentTimeMillis()) else null
+        if (randomize) java.util.Random(System.currentTimeMillis()).asKotlinRandom() else null
 
-    private val zoneRandom: Random = Random(System.currentTimeMillis())
+    private val zoneRandom: Random = java.util.Random(System.currentTimeMillis()).asKotlinRandom()
+
+    /**
+     * Draws which of an event's interchangeable actions runs.
+     *
+     * Always present, never gated on [randomize]: that flag asks for values to be jittered around what the user
+     * asked for, while a group is the user asking for the choice itself. Silently running both alternatives because
+     * a randomisation setting is off is not a smaller version of the feature, it is the opposite of it.
+     */
+    private val randomActionPicker: RandomActionPicker = RandomActionPicker()
+
+    /**
+     * Serializes injection between the ordered event loop and the background lanes.
+     *
+     * The strokes of a batch are numbered from zero, so two batches in flight at
+     * once would claim the same contact slots and quietly lose strokes. Held
+     * contacts live on slots of their own and are not covered by this.
+     */
+    private val batchLock: Mutex = Mutex()
 
     private val unblockGestureScheduler: UnblockGestureScheduler? =
         if (unblockWorkaroundEnabled) UnblockGestureScheduler()
@@ -98,7 +134,7 @@ internal class ActionExecutor(
     suspend fun executeActions(event: Event, results: ConditionsResults? = null) {
         val gestureBatchBuilder = ParallelGestureBatchBuilder(random)
 
-        event.actions.forEach { action ->
+        randomActionPicker.pick(event.actions).forEach { action ->
             when (action) {
                 is Click -> enqueueClick(event, action, results, gestureBatchBuilder)
                 is Swipe -> enqueueSwipe(event, action, results, gestureBatchBuilder)
@@ -150,6 +186,7 @@ internal class ActionExecutor(
                 } else {
                     click.position
                 }
+                logResolvedTarget("Click", click.name, click.trackIndex, zone, pos)
                 pos?.let { position -> Path().apply { moveTo(position, null) } }
             }
 
@@ -157,19 +194,72 @@ internal class ActionExecutor(
                 getOnConditionClickPath(event, click, results)
         } ?: return
 
-        while (!gestureBatchBuilder.addGesture(click.trackIndex, clickPath, click.pressDuration!!)) {
+        val pressDurationMs = click.pressDuration ?: fallbackDurationFor(click.name, click.gestureMode)
+        while (!gestureBatchBuilder.addGesture(click.trackIndex, clickPath, pressDurationMs)) {
             flushGestureBatch(gestureBatchBuilder)
         }
     }
 
+    /**
+     * Where a click would land right now, or null when it has no target on this
+     * frame. Shared with the background lanes, which press a contact at that point
+     * instead of building a gesture around it.
+     */
+    fun resolveClickPoint(event: Event, click: Click, results: ConditionsResults?): Point? =
+        when (click.positionType) {
+            Click.PositionType.USER_SELECTED -> click.clickZone?.randomPoint(zoneRandom) ?: click.position
+            Click.PositionType.ON_DETECTED_CONDITION -> getOnConditionResult(event, click, results)?.position
+        }
+
+    /** Hold the contact of a background lane on [slot], at the point [click] resolves to. */
+    suspend fun holdClick(slot: Int, event: Event, click: Click, results: ConditionsResults?): Boolean {
+        val point = resolveClickPoint(event, click, results) ?: return false
+        return androidExecutor.holdStart(slot, point.x, point.y)
+    }
+
+    /**
+     * Hold the contact of a background lane on [slot], pressing where [swipe] starts and travelling to where it ends.
+     *
+     * The contact stays down at the destination instead of being lifted, which is the only shape that works on a
+     * floating on-screen joystick: such a control re-centers itself under the finger on press, so a contact held at a
+     * single point reads as no direction at all, however far that point is from the middle. The direction is the
+     * vector between where the press landed and where the contact is now, and it only exists while both are true.
+     */
+    suspend fun holdSwipe(slot: Int, swipe: Swipe): Boolean {
+        val from = swipe.from
+        val to = swipe.to
+        if (from == null || to == null) {
+            Log.w(TAG, "Swipe is invalid, can't hold")
+            return false
+        }
+
+        if (!androidExecutor.holdStart(slot, from.x, from.y)) return false
+
+        // Travelled, not teleported: holdMoveTo interpolates, and a joystick handed a jump is liable to read it as a
+        // new press and re-center there rather than as a drag away from the middle.
+        return androidExecutor.holdMoveTo(slot, to.x, to.y)
+    }
+
+    /**
+     * Slots available for a held contact, bringing the injection path up if needed.
+     *
+     * Asking is what starts it: a lane that only ever holds never dispatches a
+     * gesture, so nothing else would.
+     */
+    suspend fun holdSlots(): IntRange = androidExecutor.holdSlots()
+
+    suspend fun keepHoldAlive(slot: Int): Boolean =
+        androidExecutor.holdKeepAlive(slot)
+
+    fun nextKeepAliveDelayMs(): Long = androidExecutor.nextKeepAliveDelayMs()
+
+    suspend fun releaseHold(slot: Int): Boolean =
+        androidExecutor.holdRelease(slot)
+
     private fun getOnConditionClickPath(event: Event, click: Click, results: ConditionsResults?): Path? {
         if (event !is ImageEvent) return null
 
-        val result = when {
-            event.conditionOperator == OR -> results?.getFirstImageDetectedResult()
-            click.clickOnConditionId != null -> results?.getImageConditionResult(click.clickOnConditionId!!.databaseId)
-            else -> null
-        }
+        val result = getOnConditionResult(event, click, results)
 
         if (result == null) {
             Log.w(TAG, "Click is invalid, can't execute")
@@ -197,6 +287,36 @@ internal class ActionExecutor(
             )
         }
     }
+
+    /**
+     * Duration to use when an action reached the ordered loop without one.
+     *
+     * Only spam and hold have no duration, and neither can be honoured here: this
+     * loop runs an action once and waits for it. Reaching this point means an
+     * action was set to spam or hold on an Event that does not run in the
+     * background, which the configuration screen should have prevented, so it is
+     * logged loudly rather than papered over with a default nobody notices.
+     */
+    private fun fallbackDurationFor(name: String?, mode: GestureMode): Long {
+        if (mode != GestureMode.SINGLE) {
+            Log.w(
+                TAG,
+                "Action '$name' is set to $mode but its Event does not run in the background: " +
+                        "running it as a single press. Enable 'Run in background' on the Event."
+            )
+            degradationReporter?.report(DegradationKind.MODE_NOT_HONOURED, "$name is $mode")
+        }
+
+        return DEFAULT_PRESS_DURATION_MS
+    }
+
+    private fun getOnConditionResult(event: Event, click: Click, results: ConditionsResults?) =
+        if (event !is ImageEvent) null
+        else when {
+            event.conditionOperator == OR -> results?.getFirstImageDetectedResult()
+            click.clickOnConditionId != null -> results?.getImageConditionResult(click.clickOnConditionId!!.databaseId)
+            else -> null
+        }
 
     /**
      * Execute the provided swipe.
@@ -227,6 +347,9 @@ internal class ActionExecutor(
             Swipe.PositionType.ON_DETECTED_CONDITION -> getSwipeToFromCondition(event, swipe, results) ?: return
         }
 
+        logResolvedTarget("Swipe from", swipe.name, swipe.trackIndex, fromZone, resolvedFrom)
+        logResolvedTarget("Swipe to", swipe.name, swipe.trackIndex, toZone, resolvedTo)
+
         val hasZone = swipe.fromZone != null || swipe.toZone != null
         val pathRandom = if (hasZone) null else random
 
@@ -239,7 +362,8 @@ internal class ActionExecutor(
             }
         }
 
-        while (!gestureBatchBuilder.addGesture(swipe.trackIndex, swipePath, swipe.swipeDuration!!)) {
+        val swipeDurationMs = swipe.swipeDuration ?: fallbackDurationFor(swipe.name, swipe.gestureMode)
+        while (!gestureBatchBuilder.addGesture(swipe.trackIndex, swipePath, swipeDurationMs)) {
             flushGestureBatch(gestureBatchBuilder)
         }
     }
@@ -258,10 +382,18 @@ internal class ActionExecutor(
 
     private suspend fun flushGestureBatch(gestureBatchBuilder: ParallelGestureBatchBuilder) {
         val pendingGestureBatch = gestureBatchBuilder.build() ?: return
+        batchLock.withLock { injectGestureBatch(pendingGestureBatch) }
+    }
 
-        withContext(Dispatchers.Main) {
-            androidExecutor.dispatchGesture(pendingGestureBatch.gesture)
+    private suspend fun injectGestureBatch(pendingGestureBatch: ParallelGestureBatch) {
+        // Last line of defense: if the accessibility result never comes back, moving on is better
+        // than staying suspended, which would hang whoever stops the detection.
+        val dispatched = withTimeoutOrNull(pendingGestureBatch.gestureDurationMs + GESTURE_RESULT_GRACE_DELAY) {
+            withContext(Dispatchers.Main) {
+                androidExecutor.dispatchGesture(pendingGestureBatch.gesture)
+            }
         }
+        if (dispatched == null) Log.w(TAG, "Gesture result never came back, moving on")
 
         if (pendingGestureBatch.tailDelayMs > 0L) {
             delay(pendingGestureBatch.tailDelayMs)
@@ -403,9 +535,44 @@ internal class ActionExecutor(
     }
 }
 
+/**
+ * Log which pixel a gesture ended up targeting, and on which track.
+ *
+ * With a zone, the point changes on every execution: this is the only way to confirm from outside
+ * that the sampling is really happening, and where.
+ */
+private fun logResolvedTarget(kind: String, name: String?, trackIndex: Int, zone: RandomZone?, point: Point?) {
+    // See the note in ParallelGestureBatchBuilder: one line per gesture is enough to
+    // trigger chatty throttling, which then drops lines from the whole process.
+    //   adb shell setprop log.tag.ActionExecutor VERBOSE
+    if (!Log.isLoggable(TAG, Log.VERBOSE)) return
+
+    if (point == null) {
+        Log.v(TAG, "$kind '$name' track=$trackIndex -> no target, gesture skipped")
+        return
+    }
+
+    if (zone == null) Log.v(TAG, "$kind '$name' track=$trackIndex fixed -> (${point.x}, ${point.y})")
+    else Log.v(TAG, "$kind '$name' track=$trackIndex ${zone.describeForLog()} -> (${point.x}, ${point.y})")
+}
+
+private fun RandomZone.describeForLog(): String = when (this) {
+    is RandomZone.Rectangle ->
+        "rect[${bounds.left},${bounds.top}..${bounds.right},${bounds.bottom}]"
+    is RandomZone.Ellipse ->
+        "ellipse[${bounds.left},${bounds.top}..${bounds.right},${bounds.bottom}]"
+    is RandomZone.Freeform ->
+        "freeform[${vertices.size}pts in ${bounds.left},${bounds.top}..${bounds.right},${bounds.bottom}]"
+}
+
+/** Press duration for an action that carries none, see fallbackDurationFor. */
+private const val DEFAULT_PRESS_DURATION_MS = 60L
+
 /** Tag for logs. */
 private const val TAG = "ActionExecutor"
 /** Waiting delay after a start activity to avoid overflowing the system. */
 private const val INTENT_START_ACTIVITY_DELAY = 1000L
+/** Extra time waited for an accessibility gesture result, on top of the gesture duration. */
+private const val GESTURE_RESULT_GRACE_DELAY = 2000L
 /** Waiting delay after a broadcast to avoid overflowing the system. */
 private const val INTENT_BROADCAST_DELAY = 100L

@@ -16,9 +16,14 @@
  */
 package com.buzbuz.smartautoclicker.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.Toast
 import android.view.ViewGroup
 
 import androidx.fragment.app.Fragment
@@ -32,7 +37,10 @@ import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setDescription
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnClickListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setTitle
 
+import com.buzbuz.smartautoclicker.databinding.DialogDiagnosticsBinding
 import com.buzbuz.smartautoclicker.databinding.FragmentSettingsBinding
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -46,6 +54,17 @@ class SettingsFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         viewBinding = FragmentSettingsBinding.inflate(inflater, container, false)
         return viewBinding.root
+    }
+
+    private fun onRootAccessAnswered(granted: Boolean) {
+        Toast.makeText(
+            requireContext(),
+            getString(
+                if (granted) R.string.toast_root_input_granted
+                else R.string.toast_root_input_denied
+            ),
+            Toast.LENGTH_LONG,
+        ).show()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -81,6 +100,18 @@ class SettingsFragment : Fragment() {
             setOnClickListener(viewModel::toggleInputBlockWorkaround)
         }
 
+        viewBinding.fieldRootInput.apply {
+            setTitle(requireContext().getString(R.string.field_root_input_title))
+            setDescription(requireContext().getString(R.string.field_root_input_desc))
+            setOnClickListener(viewModel::toggleRootInput)
+        }
+
+        viewBinding.fieldAccessibilityFree.apply {
+            setTitle(requireContext().getString(R.string.field_accessibility_free_title))
+            setDescription(requireContext().getString(R.string.field_accessibility_free_desc))
+            setOnClickListener(viewModel::toggleAccessibilityFreeMode)
+        }
+
         viewBinding.fieldPrivacySettings.apply {
             setTitle(requireContext().getString(R.string.field_privacy))
             setOnClickListener { viewModel.showPrivacySettings(requireActivity()) }
@@ -96,6 +127,11 @@ class SettingsFragment : Fragment() {
             setOnClickListener { viewModel.showTroubleshootingDialog(requireActivity()) }
         }
 
+        viewBinding.fieldDiagnostics.apply {
+            setTitle(requireContext().getString(R.string.field_diagnostics))
+            setOnClickListener { showDiagnosticsDialog() }
+        }
+
         lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.isScenarioFiltersUiEnabled.collect(viewBinding.fieldShowScenarioFilters::setChecked) }
@@ -103,11 +139,47 @@ class SettingsFragment : Fragment() {
                 launch { viewModel.isLegacyNotificationUiEnabled.collect(viewBinding.fieldLegacyNotificationUi::setChecked) }
                 launch { viewModel.isEntireScreenCaptureForced.collect(viewBinding.fieldForceEntireScreen::setChecked) }
                 launch { viewModel.isInputWorkaroundEnabled.collect(viewBinding.fieldInputBlockWorkaround::setChecked) }
+                launch { viewModel.isRootInputEnabled.collect(viewBinding.fieldRootInput::setChecked) }
+                launch { viewModel.isAccessibilityFreeModeEnabled.collect(viewBinding.fieldAccessibilityFree::setChecked) }
+                launch { viewModel.shouldShowAccessibilityFreeMode.collect(::updateAccessibilityFreeVisibility) }
+                launch { viewModel.rootAccessGranted.collect(::onRootAccessAnswered) }
                 launch { viewModel.shouldShowInputBlockWorkaround.collect(::updateInputBlockWorkaroundVisibility) }
                 launch { viewModel.shouldShowEntireScreenCapture.collect(::updateForceEntireScreenVisibility) }
                 launch { viewModel.shouldShowPrivacySettings.collect(::updatePrivacySettingsVisibility) }
                 launch { viewModel.shouldShowPurchase.collect(::updateRemoveAdsVisibility) }
             }
+        }
+    }
+
+    /**
+     * Show what this device lets the app do, in a form that can be pasted into a bug report.
+     *
+     * A dialog rather than a screen of its own: it is read once, by someone who is already being
+     * asked for it, and never browsed.
+     */
+    private fun showDiagnosticsDialog() {
+        val report = viewModel.diagnosticsReportText()
+        val dialogBinding = DialogDiagnosticsBinding.inflate(layoutInflater).apply {
+            textDiagnostics.text = report
+        }
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.dialog_diagnostics_title)
+            .setMessage(R.string.dialog_diagnostics_desc)
+            .setView(dialogBinding.root)
+            .setPositiveButton(R.string.button_diagnostics_copy) { _, _ -> copyDiagnostics(report) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun copyDiagnostics(report: String) {
+        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.dialog_diagnostics_title), report))
+
+        // Android 13 and up shows its own copy confirmation, and a toast on top of it reads as the
+        // app not knowing that.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(requireContext(), R.string.toast_diagnostics_copied, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -119,6 +191,13 @@ class SettingsFragment : Fragment() {
             viewBinding.dividerForceEntireScreen.visibility = View.GONE
             viewBinding.fieldForceEntireScreen.root.visibility = View.GONE
         }
+    }
+
+    /** Hidden until root has answered yes once: see SettingsViewModel.shouldShowAccessibilityFreeMode. */
+    private fun updateAccessibilityFreeVisibility(shouldBeVisible: Boolean) {
+        val visibility = if (shouldBeVisible) View.VISIBLE else View.GONE
+        viewBinding.dividerAccessibilityFree.visibility = visibility
+        viewBinding.fieldAccessibilityFree.root.visibility = visibility
     }
 
     private fun updateInputBlockWorkaroundVisibility(shouldBeVisible: Boolean) {

@@ -52,10 +52,21 @@ jobs:
         rm -f smartautoclicker.jks.asc
         echo "signed=true" >> "$GITHUB_OUTPUT"
 
+    # randomizeAppId is passed here and nowhere else, on purpose.
+    #
+    # It gives every build a freshly generated application id, which is what takes the app out of the
+    # list any other app can read back with getInstalledPackages -- unrestricted on Android 9, where
+    # this runs. The cost is that a build with a new id is a new application to the system: it
+    # installs alongside the previous one instead of replacing it, and takes none of its data with
+    # it, so scenarios have to be exported and imported across an update.
+    #
+    # That is a fair price once per release and a ruinous one on every debug build, which is why it
+    # is not in gradle.properties.
     - name: Build signed release with Gradle
       if: steps.keystore.outputs.signed == 'true'
       run: |
         ./gradlew --info \
+          -PrandomizeAppId="true" \
           -PsigningStorePassword="${{ secrets.SIGNING_STORE_PASSWORD }}" \
           -PsigningKeyAlias="${{ secrets.SIGNING_KEY_ALIAS }}" \
           -PsigningKeyPassword="${{ secrets.SIGNING_KEY_PASSWORD }}" \

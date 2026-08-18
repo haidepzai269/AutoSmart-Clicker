@@ -25,10 +25,15 @@ const cv::Mat* DetectionImage::getColorMat() const {
     return colorMat.get();
 }
 
+const cv::Mat* DetectionImage::getMatchMat() const {
+    return matchMat.get();
+}
+
 const cv::Mat* DetectionImage::getGrayMat() const {
     return grayMat.get();
 }
 
 cv::Rect DetectionImage::getRoi() const {
-    return {0, 0, colorMat->cols, colorMat->rows};
+    if (!matchMat || matchMat->empty()) return {0, 0, 0, 0};
+    return {0, 0, matchMat->cols, matchMat->rows};
 }

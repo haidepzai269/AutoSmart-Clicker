@@ -56,6 +56,9 @@ internal class DebuggingRepositoryImpl @Inject constructor(
     override val lastImageEventProcessed: Flow<DebugLiveEventOccurrence?> =
         debugEngine.lastEventProcessed
 
+    override val recentEventsFulfilled: Flow<List<DebugLiveEventOccurrence>> =
+        debugEngine.recentEventsFulfilled
+
     override val isDebugReportAvailable: StateFlow<Boolean> =
         debugReportDataSource.isReportAvailable
 

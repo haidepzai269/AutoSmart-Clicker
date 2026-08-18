@@ -23,10 +23,10 @@ import com.buzbuz.smartautoclicker.core.smart.debugging.utils.formatDebugConfide
 import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.ImageConditionResultUiState
 
 
-internal fun DebugLiveEventOccurrence.Image.toConditionResultsUiState(): List<ImageConditionResultUiState> =
+fun DebugLiveEventOccurrence.Image.toConditionResultsUiState(): List<ImageConditionResultUiState> =
     conditionsResults.map { result -> result.toConditionUiState() }
 
-internal fun DebugLiveEventConditionResult.Image.toConditionUiState(): ImageConditionResultUiState =
+fun DebugLiveEventConditionResult.Image.toConditionUiState(): ImageConditionResultUiState =
     ImageConditionResultUiState(
         positive = isFulfilled,
         coordinates = detectionArea ?: Rect(),

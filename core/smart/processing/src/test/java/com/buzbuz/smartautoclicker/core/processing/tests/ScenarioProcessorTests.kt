@@ -62,6 +62,7 @@ import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.Mockito
 import org.mockito.Mockito.anyInt
+import org.mockito.Mockito.anyLong
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
@@ -142,7 +143,9 @@ class ScenarioProcessorTests {
         mockWhen(mockBitmapSupplier.getBitmap(condition.path, area.width(), area.height())).thenReturn(conditionBitmap)
 
         val pass = if (isDetected) TEST_DETECTION_OK else TEST_DETECTION_KO
-        mockWhen(mockImageDetector.detectCondition(eq(conditionBitmap), anyInt(),anyInt(), anyNotNull(), anyInt())).thenReturn(pass)
+        // Every argument matched, colour tolerance included: Mockito refuses a call mixing matchers
+        // with raw values, and leaving the last one to its default is a raw value.
+        mockWhen(mockImageDetector.detectCondition(anyLong(), eq(conditionBitmap), anyInt(),anyInt(), anyNotNull(), anyInt(), anyInt())).thenReturn(pass)
         mockWhen(mockScalingManager.getImageConditionScalingInfo(condition))
             .thenReturn(ImageConditionScalingInfo(condition, area, area))
 

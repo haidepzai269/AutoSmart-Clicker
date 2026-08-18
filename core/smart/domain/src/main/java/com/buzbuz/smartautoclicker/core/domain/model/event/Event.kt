@@ -23,6 +23,7 @@ import com.buzbuz.smartautoclicker.core.base.interfaces.Identifiable
 import com.buzbuz.smartautoclicker.core.base.interfaces.Prioritizable
 import com.buzbuz.smartautoclicker.core.base.interfaces.areComplete
 import com.buzbuz.smartautoclicker.core.domain.model.AND
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
 import com.buzbuz.smartautoclicker.core.domain.model.ConditionOperator
@@ -83,6 +84,31 @@ data class ImageEvent(
     override val enabledOnStart: Boolean = true,
     override var priority: Int,
     val keepDetecting: Boolean,
+    /**
+     * Run outside the ordered event loop, injecting for as long as the conditions
+     * hold rather than once per pass.
+     *
+     * Such an event neither breaks the loop nor keeps it detecting: it is decoupled
+     * from the order the others run in, which is the whole point of it.
+     */
+    val backgroundLane: Boolean = false,
+    /**
+     * Answer this event's conditions after a delay a person would have taken, instead of on the frame they appeared.
+     *
+     * Measured on the device, the app acts under 100ms after the capture in 13 firings out of 15, where a person
+     * cannot go below roughly 200ms. That gap is one subtraction away for anything that knows when it drew the thing
+     * being answered. It is a switch rather than a rule because the trade is not the same everywhere: on a menu
+     * button the delay costs nothing at all, on a contested ball it costs the ball.
+     */
+    val humanReaction: Boolean = false,
+    /**
+     * The set of interchangeable events this one belongs to, or [NO_RANDOM_GROUP] for none.
+     *
+     * Two events in the same group are two ways of answering the same situation, and exactly one of them acts for as
+     * long as that situation lasts. The choice is drawn once per appearance rather than per frame: a person who has
+     * decided to shoot left does not change their mind between two frames of the same penalty.
+     */
+    val randomGroup: Int = NO_RANDOM_GROUP,
 ): Event(), Prioritizable {
 
     /** Tells if this event is complete and valid for save. */

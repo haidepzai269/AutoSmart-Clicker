@@ -19,6 +19,7 @@ package com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 
 
@@ -30,6 +31,10 @@ data class UiImageEvent(
     @field:StringRes val enabledOnStartTextRes: Int,
     @field:DrawableRes val enabledOnStartIconRes: Int,
     val haveError: Boolean,
+    /** The group letter to show next to the name, or null when this event is not an alternative to anything. */
+    val randomGroupText: String?,
+    val selectionMode: Boolean = false,
+    val isSelected: Boolean = false,
 ) : UiEvent()
 
 fun ImageEvent.toUiImageEvent(inError: Boolean): UiImageEvent {
@@ -51,5 +56,6 @@ fun ImageEvent.toUiImageEvent(inError: Boolean): UiImageEvent {
         enabledOnStartTextRes = enabledOnStartTextRes,
         enabledOnStartIconRes = enabledOnStartIconRes,
         haveError = inError,
+        randomGroupText = if (randomGroup == NO_RANDOM_GROUP) null else randomGroup.toRandomGroupName(),
     )
 }

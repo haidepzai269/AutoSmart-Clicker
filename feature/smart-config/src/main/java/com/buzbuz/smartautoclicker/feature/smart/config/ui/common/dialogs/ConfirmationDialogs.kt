@@ -54,7 +54,17 @@ internal fun Context.showDeleteConditionsWithAssociatedActionsDialog(onOkPressed
         onOkPressed = onOkPressed,
     )
 
-private fun Context.showConfirmationDialog(@StringRes title: Int, @StringRes message: Int, onOkPressed: () -> Unit) {
+internal fun Context.showDeleteEventsDialog(eventCount: Int, onOkPressed: () -> Unit): Unit =
+    showConfirmationDialog(
+        title = R.string.dialog_overlay_title_warning,
+        message = getString(R.string.warning_dialog_message_events_delete, eventCount),
+        onOkPressed = onOkPressed,
+    )
+
+private fun Context.showConfirmationDialog(@StringRes title: Int, @StringRes message: Int, onOkPressed: () -> Unit): Unit =
+    showConfirmationDialog(title, getString(message), onOkPressed)
+
+private fun Context.showConfirmationDialog(@StringRes title: Int, message: CharSequence, onOkPressed: () -> Unit) {
     MaterialAlertDialogBuilder(this)
         .setTitle(title)
         .setMessage(message)

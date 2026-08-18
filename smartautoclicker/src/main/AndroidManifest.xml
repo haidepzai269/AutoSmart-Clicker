@@ -62,6 +62,16 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibilityservice" />
         </service>
 
+        <!--
+            The same app hosted without an accessibility service, for a device where the root injection path can press
+            the screen on its own. Not exported and started only by this app: nothing outside needs to reach it, and the
+            point of it is to be absent from the enabled accessibility services list rather than to offer an API.
+        -->
+        <service
+            android:name="com.buzbuz.smartautoclicker.service.RootClickerService"
+            android:foregroundServiceType="mediaProjection"
+            android:exported="false" />
+
     </application>
 
 </manifest>

@@ -21,9 +21,14 @@ import androidx.lifecycle.ViewModel
 
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.EventListSelection
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.EventSelectionUiState
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.UiTriggerEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.toUiTriggerEvent
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapNotNull
 import javax.inject.Inject
 
@@ -32,16 +37,82 @@ class TriggerEventListViewModel @Inject constructor(
     private val editionRepository: EditionRepository,
 ) : ViewModel() {
 
+    /** State of the multi selection mode. */
+    private val selection: MutableStateFlow<EventListSelection> = MutableStateFlow(EventListSelection())
+
     /** Currently configured events. */
-    val triggerEvents = editionRepository.editionState.editedTriggerEventsState
-        .mapNotNull { triggerEventsState ->
-            triggerEventsState.value?.map { triggerEvent ->
-                triggerEvent.toUiTriggerEvent(inError = !triggerEvent.isComplete())
-            }
+    private val editedEvents: Flow<List<TriggerEvent>> = editionRepository.editionState.editedTriggerEventsState
+        .mapNotNull { triggerEventsState -> triggerEventsState.value }
+
+    /** Currently configured events, with their selection state. */
+    val triggerEvents: Flow<List<UiTriggerEvent>> = combine(editedEvents, selection) { events, currentSelection ->
+        events.map { triggerEvent ->
+            triggerEvent.toUiTriggerEvent(inError = !triggerEvent.isComplete()).copy(
+                selectionMode = currentSelection.isActive,
+                isSelected = currentSelection.contains(triggerEvent.id),
+            )
         }
+    }
+
+    /** State of the selection bar displayed above the list. */
+    val selectionState: Flow<EventSelectionUiState> = combine(editedEvents, selection) { events, currentSelection ->
+        val selectedEvents = events.filter { currentSelection.contains(it.id) }
+
+        EventSelectionUiState(
+            isActive = currentSelection.isActive,
+            selectionCount = selectedEvents.size,
+            allSelected = events.isNotEmpty() && selectedEvents.size == events.size,
+            canApply = selectedEvents.isNotEmpty(),
+            enableActionTurnsOn = selectedEvents.any { !it.enabledOnStart },
+        )
+    }
 
     /** Tells if the copy button should be visible or not. */
     val copyButtonIsVisible: Flow<Boolean> = editionRepository.editionState.canCopyTriggerEvents
+
+    fun isSelectionModeActive(): Boolean = selection.value.isActive
+
+    fun getSelectedEventsCount(): Int = getSelectedEvents().size
+
+    fun startSelectionMode() {
+        selection.value = EventListSelection(isActive = true)
+    }
+
+    fun stopSelectionMode() {
+        selection.value = EventListSelection()
+    }
+
+    fun toggleEventSelection(event: TriggerEvent) {
+        selection.value = selection.value.toggle(event.id)
+    }
+
+    fun toggleSelectAll() {
+        selection.value = selection.value.toggleAll(
+            editionRepository.getEditedTriggerEvents().map { it.id }
+        )
+    }
+
+    /** Delete every selected event. Buffered in the edition, applied only when the scenario is saved. */
+    fun deleteSelectedEvents() {
+        val selectedEvents = getSelectedEvents()
+        if (selectedEvents.isEmpty()) return
+
+        editionRepository.deleteTriggerEvents(selectedEvents)
+        stopSelectionMode()
+    }
+
+    /** Enable or disable every selected event. The selection mode is kept, so actions can be chained. */
+    fun setSelectedEventsEnabledOnStart(enabledOnStart: Boolean) {
+        val selectedEvents = getSelectedEvents()
+        if (selectedEvents.isEmpty()) return
+
+        editionRepository.setTriggerEventsEnabledOnStart(selectedEvents, enabledOnStart)
+    }
+
+    private fun getSelectedEvents(): List<TriggerEvent> {
+        val currentSelection = selection.value
+        return editionRepository.getEditedTriggerEvents().filter { currentSelection.contains(it.id) }
+    }
 
     /**
      * Creates a new event item.

@@ -27,16 +27,16 @@ import com.buzbuz.smartautoclicker.core.base.addDumpTabulationLvl
 import java.io.PrintWriter
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.Continuation
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 
 @Singleton
 internal class GestureExecutor @Inject constructor() : Dumpable {
 
     private var resultCallback: GestureResultCallback? = null
-    private var currentContinuation: Continuation<Boolean>? = null
+    private var currentContinuation: CancellableContinuation<Boolean>? = null
 
     private var completedGestures: Long = 0L
     private var cancelledGestures: Long = 0L
@@ -53,15 +53,20 @@ internal class GestureExecutor @Inject constructor() : Dumpable {
     }
 
     suspend fun dispatchGesture(service: AccessibilityService, gesture: GestureDescription): Boolean {
+        // Resume a still pending continuation instead of dropping it: a dropped one is never resumed
+        // again, so whoever joins that coroutine (the engine when it stops the detection) deadlocks.
         if (currentContinuation != null) {
-            Log.w(TAG, "Previous gesture result is not available yet, clearing listener to avoid stale events")
-            resultCallback = null
-            currentContinuation = null
+            Log.w(TAG, "Previous gesture result is not available yet, resuming it as an error")
+            errorGestures++
+            resumeExecution(gestureError = true)
         }
 
         resultCallback = resultCallback ?: newGestureResultCallback()
-        return suspendCoroutine { continuation ->
+        // Cancellable: stopping the detection cancels the processing job while a gesture is in
+        // flight, and it must not have to wait for the accessibility result to come back.
+        return suspendCancellableCoroutine { continuation ->
             currentContinuation = continuation
+            continuation.invokeOnCancellation { currentContinuation = null }
 
             try {
                 service.dispatchGesture(gesture, resultCallback, null)
@@ -76,6 +81,12 @@ internal class GestureExecutor @Inject constructor() : Dumpable {
     private fun resumeExecution(gestureError: Boolean) {
         currentContinuation?.let { continuation ->
             currentContinuation = null
+
+            // A cancelled continuation is already completed: resuming it is a no-op, not an error.
+            if (!continuation.isActive) {
+                Log.d(TAG, "Continuation is no longer active, gesture result is dropped")
+                return
+            }
 
             try {
                 continuation.resume(!gestureError)

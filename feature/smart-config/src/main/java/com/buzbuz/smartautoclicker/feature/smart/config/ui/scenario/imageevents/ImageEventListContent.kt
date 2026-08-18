@@ -37,7 +37,10 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.EventDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.copy.EventCopyDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.wizard.MultiTrackWizardDialog
 import com.buzbuz.smartautoclicker.core.ui.databinding.IncludeLoadableListBinding
+import com.buzbuz.smartautoclicker.feature.smart.config.databinding.ContentEventListBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showDeleteEventsDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.EventSelectionUiState
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.UiImageEvent
 
 import kotlinx.coroutines.launch
@@ -53,8 +56,13 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
     /** TouchHelper applied to [eventAdapter] allowing to drag and drop the items. */
     private val itemTouchHelper = ItemTouchHelper(ImageEventReorderTouchHelper())
 
+    /** What the enable/disable button will do with the current selection. Kept in sync by [updateSelectionBar]. */
+    private var enableActionTurnsOn: Boolean = true
+
     /** View binding for all views in this content. */
-    private lateinit var viewBinding: IncludeLoadableListBinding
+    private lateinit var viewBinding: ContentEventListBinding
+    /** View binding for the list part of this content. */
+    private lateinit var listBinding: IncludeLoadableListBinding
     /** Adapter for the list of events. */
     private lateinit var eventAdapter: ImageEventListAdapter
 
@@ -67,7 +75,8 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
             itemViewBound = ::onEventItemBound,
         )
 
-        viewBinding = IncludeLoadableListBinding.inflate(LayoutInflater.from(context), container, false).apply {
+        viewBinding = ContentEventListBinding.inflate(LayoutInflater.from(context), container, false)
+        listBinding = viewBinding.layoutList.apply {
             setEmptyText(
                 id = R.string.message_empty_screen_event_title,
                 secondaryId = R.string.message_empty_screen_event_desc,
@@ -77,6 +86,14 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
                 itemTouchHelper.attachToRecyclerView(this)
                 adapter = eventAdapter
             }
+        }
+
+        viewBinding.layoutSelection.apply {
+            btnStartSelection.setOnClickListener { viewModel.startSelectionMode() }
+            btnCancelSelection.setOnClickListener { viewModel.stopSelectionMode() }
+            btnSelectAll.setOnClickListener { viewModel.toggleSelectAll() }
+            btnToggleEnabledSelection.setOnClickListener { onToggleEnabledSelectionClicked() }
+            btnDeleteSelection.setOnClickListener { onDeleteSelectionClicked() }
         }
 
         return viewBinding.root
@@ -92,6 +109,7 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.copyButtonIsVisible.collect(::updateCopyButtonVisibility) }
                 launch { viewModel.eventsItems.collect(::updateEventList) }
+                launch { viewModel.selectionState.collect(::updateSelectionBar) }
             }
         }
     }
@@ -114,8 +132,49 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
     }
 
     private fun onEventItemClicked(event: ImageEvent) {
+        if (viewModel.isSelectionModeActive()) {
+            viewModel.toggleEventSelection(event)
+            return
+        }
+
         debounceUserInteraction {
             showEventConfigDialog(event)
+        }
+    }
+
+    private fun onToggleEnabledSelectionClicked() {
+        debounceUserInteraction {
+            viewModel.setSelectedEventsEnabledOnStart(enabledOnStart = enableActionTurnsOn)
+        }
+    }
+
+    private fun onDeleteSelectionClicked() {
+        val selectionCount = viewModel.getSelectedEventsCount()
+        if (selectionCount == 0) return
+
+        debounceUserInteraction {
+            context.showDeleteEventsDialog(selectionCount) { viewModel.deleteSelectedEvents() }
+        }
+    }
+
+    private fun updateSelectionBar(state: EventSelectionUiState) {
+        enableActionTurnsOn = state.enableActionTurnsOn
+        // Reorder drag and selection can't coexist: both want the touches on the items.
+        setReorderEnabled(!state.isActive)
+
+        viewBinding.layoutSelection.apply {
+            btnStartSelection.visibility = if (state.isActive) View.GONE else View.VISIBLE
+            layoutSelectionActions.visibility = if (state.isActive) View.VISIBLE else View.GONE
+
+            if (!state.isActive) return@apply
+
+            textSelectionCount.text =
+                if (state.selectionCount == 0) context.getString(R.string.message_event_selection_none)
+                else context.getString(R.string.message_event_selection_count, state.selectionCount)
+
+            btnSelectAll.isSelected = state.allSelected
+            btnToggleEnabledSelection.isEnabled = state.canApply
+            btnDeleteSelection.isEnabled = state.canApply
         }
     }
 
@@ -127,8 +186,12 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
     }
 
     private fun updateEventList(newItems: List<UiImageEvent>?) {
-        viewBinding.updateState(newItems)
+        listBinding.updateState(newItems)
         eventAdapter.submitList(newItems)
+    }
+
+    private fun setReorderEnabled(enabled: Boolean) {
+        itemTouchHelper.attachToRecyclerView(if (enabled) listBinding.list else null)
     }
 
     private fun updateCopyButtonVisibility(isVisible: Boolean) {

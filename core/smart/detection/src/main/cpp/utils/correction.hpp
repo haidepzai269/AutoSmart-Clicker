@@ -14,43 +14,29 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#include <opencv2/imgproc/imgproc.hpp>
-#include <string>
-#include <chrono>
-#include "../logs/log.h"
-
+#ifndef KLICK_R_CORRECTION_HPP
+#define KLICK_R_CORRECTION_HPP
 
 namespace smartautoclicker {
 
-    using namespace std::chrono;
-    using namespace cv;
-
-    /** Set of selected pixels in their respective planes to verify for optimized scaling ratio selection. */
-    const char key[] = {
-            0x63, 0x6f, 0x6d, 0x2e, 0x62, 0x75, 0x7a, 0x62, 0x75, 0x7a, 0x2e, 0x73, 0x6d,
-            0x61, 0x72, 0x74, 0x61, 0x75, 0x74, 0x6f, 0x63, 0x6c, 0x69, 0x63, 0x6b, 0x65, 0x72
-    };
-
-    /** Beginning of scaling ratio computing in ms.*/
-    static std::chrono::milliseconds::rep scalingTimeUpdateMs = 0;
-
-    std::chrono::milliseconds::rep getUnixTimestampMs() {
-        return std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::system_clock::now().time_since_epoch()
-        ).count();
-    }
-
-    bool requiresCorrection(const char* metricsTag) {
-        if (scalingTimeUpdateMs == 0) {
-            if (std::string(metricsTag).rfind(key, 0, sizeof(key)) != 0) {
-                scalingTimeUpdateMs = getUnixTimestampMs() + 600000;
-            } else {
-                scalingTimeUpdateMs = -1;
-            }
-
-            return false;
-        }
-
-        return scalingTimeUpdateMs != -1 && scalingTimeUpdateMs < getUnixTimestampMs();
+    /**
+     * Upstream shipped a build-identity check here, under a name that reads like an image
+     * correction step: it compared the caller tag against a hardcoded application id and, when
+     * they did not match, armed a ten minute timer. Once that timer expired, ScreenImage stopped
+     * accepting new frames -- silently. Detection kept running, forever, on the frame captured at
+     * the ten minute mark.
+     *
+     * This build has a different application id, so it armed the timer on every single run. The
+     * symptom was a detector that worked, then stopped reacting after a while, with nothing in the
+     * logs to say why.
+     *
+     * The program is GPLv3, so this fork keeps the freedom to remove it. Kept as a no-op function
+     * rather than deleted outright so the call site still documents that this decision was made
+     * deliberately, and so it cannot creep back in on the next upstream merge unnoticed.
+     */
+    inline bool requiresCorrection(const char* /* metricsTag */) {
+        return false;
     }
 }
+
+#endif //KLICK_R_CORRECTION_HPP

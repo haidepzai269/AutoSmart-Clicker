@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (C) 2026 Kevin Buzeau
+  ~
+  ~ This program is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ This program is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with this program.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/margin_horizontal_mini"
+    android:paddingVertical="2dp">
+
+    <TextView
+        android:id="@+id/debug_event_name"
+        style="@style/AppTheme.TextAppearance.DebugOverlayText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
+        android:drawablePadding="@dimen/margin_horizontal_small"
+        app:drawableTint="@color/overlayMenuButtons"
+        tools:text="@string/default_event_name"
+        tools:drawableStart="@drawable/ic_condition" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/debug_event_fulfilled_count"
+            style="@style/AppTheme.TextAppearance.DebugOverlayText.Small"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:drawablePadding="@dimen/margin_horizontal_mini"
+            app:drawableStartCompat="@drawable/ic_confirm"
+            app:drawableTint="@color/overlayMenuButtons"
+            tools:text="42" />
+
+        <TextView
+            android:id="@+id/debug_event_condition_compute_time"
+            style="@style/AppTheme.TextAppearance.DebugOverlayText.Small"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:drawablePadding="@dimen/margin_horizontal_mini"
+            app:drawableStartCompat="@drawable/ic_duration"
+            app:drawableTint="@color/overlayMenuButtons"
+            tools:text="142ms" />
+
+        <!-- Icons of the Actions this Event runs, kept on the same line as the
+             figures so a row stays one glance rather than three. -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/action_list"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:scrollbars="none"
+            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+            tools:listitem="@layout/item_live_debugging_action"
+            tools:itemCount="2" />
+
+    </LinearLayout>
+
+    <View
+        android:id="@+id/row_separator"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="2dp"
+        android:background="@android:drawable/divider_horizontal_bright"
+        android:backgroundTint="@color/overlayViewPrimary" />
+
+</LinearLayout>

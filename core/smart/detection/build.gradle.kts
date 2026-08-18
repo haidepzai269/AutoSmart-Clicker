@@ -72,6 +72,25 @@ android {
                             "-DOPENCV_ENABLE_NONFREE=OFF",
                             "-DBUILD_opencv_ittnotify=OFF",
                             "-DBUILD_ITT=OFF",
+                            // Turning this off looks like free speed -- it re-enables OpenCV's
+                            // dispatched SIMD code paths, which the build info confirms do get
+                            // generated (SSE4_1 through AVX512_SKX). It was measured on the target
+                            // and it is not worth it:
+                            //
+                            //   template matching, 960x540 screen, 60x60 condition, x86_64 device,
+                            //   runs interleaved to keep VM noise from being read as a result:
+                            //     this flag ON  : 24.2 / 23.3 / 24.9 ms per frame
+                            //     this flag OFF : 22.4 / 26.3 / 25.2 ms per frame
+                            //   -- the two overlap, there is no difference to measure. A single
+                            //   run of each had suggested a 20% gain; that was noise.
+                            //
+                            //   The cost is real though: the dispatched code adds 8.2 MB of native
+                            //   library across the four ABIs, x86_64 worst at x1.57. Cutting the
+                            //   dispatch list down to SSE4_1..AVX2 gave back only 2% of that, so
+                            //   there is no middle ground worth taking either.
+                            //
+                            // Worth re-measuring on a real ARM device, which this project does not
+                            // primarily target, before touching it again.
                             "-DCV_DISABLE_OPTIMIZATION=ON",
                             "-DWITH_CUDA=OFF",
                             "-DWITH_OPENCL=OFF",
@@ -100,6 +119,10 @@ android {
                             "-DWITH_NVCUVID=OFF",
                             "-DWITH_OPENEXR=OFF",
                             "-DWITH_PROTOBUF=OFF",
+                            // Left off with the rest: enabling it did give OpenCV a real thread pool
+                            // (build info goes from "none" to "pthreads", 1 thread to 2), and it
+                            // still made no measurable difference to matching time. See the note on
+                            // CV_DISABLE_OPTIMIZATION above.
                             "-DWITH_PTHREADS_PF=OFF",
                             "-DWITH_QUIRC=OFF",
                             "-DWITH_V4L=OFF",

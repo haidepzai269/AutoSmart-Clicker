@@ -20,8 +20,16 @@ import android.graphics.Point
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowManager
 
+/**
+ * Turns the drag of the move menu item into positions for the menu window.
+ *
+ * The position it starts from is handed in rather than read back off a view: the
+ * view the menu is built from is not necessarily the one the window holds, so
+ * reaching for its layout params used to find something that was not the window's
+ * and throw from inside a touch listener -- which takes the service down and the
+ * menu with it.
+ */
 internal class OverlayMenuMoveTouchEventHandler(
     private val onMenuMoved: (Point) -> Unit,
 ) {
@@ -31,11 +39,15 @@ internal class OverlayMenuMoveTouchEventHandler(
     /** The initial position of the touch event that as initiated the move of the overlay menu. */
     private var moveInitialTouchPosition: Point = Point(0, 0)
 
-    fun onTouchEvent(viewToMove: View, event: MotionEvent): Boolean =
+    /**
+     * @param feedbackView the view the haptic feedback is played on.
+     * @param menuPosition where the menu window currently is.
+     */
+    fun onTouchEvent(feedbackView: View, menuPosition: Point, event: MotionEvent): Boolean =
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                viewToMove.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                onDownEvent(viewToMove, event)
+                feedbackView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                onDownEvent(menuPosition, event)
                 true
             }
 
@@ -47,9 +59,8 @@ internal class OverlayMenuMoveTouchEventHandler(
             else -> false
         }
 
-    private fun onDownEvent(viewToMove: View, event: MotionEvent) {
-        val layoutParams = (viewToMove.layoutParams as WindowManager.LayoutParams)
-        moveInitialViewPosition = Point(layoutParams.x, layoutParams.y)
+    private fun onDownEvent(menuPosition: Point, event: MotionEvent) {
+        moveInitialViewPosition = Point(menuPosition)
         moveInitialTouchPosition = Point(event.rawX.toInt(), event.rawY.toInt())
     }
 

@@ -57,6 +57,7 @@ private fun Click.toClickEntity(): ActionEntity =
         priority = priority,
         name = name!!,
         type = ActionType.CLICK,
+        randomGroup = randomGroup,
         pressDuration = pressDuration,
         clickPositionType = positionType.toEntity(),
         x = position?.x,
@@ -73,6 +74,7 @@ private fun Click.toClickEntity(): ActionEntity =
         clickZoneBottom = clickZone?.bounds?.bottom,
         clickZoneVertices = (clickZone as? RandomZone.Freeform)?.let { RandomZone.serializeVertices(it.vertices) },
         trackIndex = trackIndex,
+        gestureMode = gestureMode.toEntity(),
     )
 
 private fun Swipe.toSwipeEntity(): ActionEntity =
@@ -82,6 +84,7 @@ private fun Swipe.toSwipeEntity(): ActionEntity =
         priority = priority,
         name = name!!,
         type = ActionType.SWIPE,
+        randomGroup = randomGroup,
         swipeDuration = swipeDuration,
         fromX = from?.x,
         fromY = from?.y,
@@ -103,6 +106,7 @@ private fun Swipe.toSwipeEntity(): ActionEntity =
         swipeToZoneBottom = toZone?.bounds?.bottom,
         swipeToZoneVertices = (toZone as? RandomZone.Freeform)?.let { RandomZone.serializeVertices(it.vertices) },
         trackIndex = trackIndex,
+        gestureMode = gestureMode.toEntity(),
     )
 
 private fun Pause.toPauseEntity(): ActionEntity =
@@ -112,6 +116,7 @@ private fun Pause.toPauseEntity(): ActionEntity =
         priority = priority,
         name = name!!,
         type = ActionType.PAUSE,
+        randomGroup = randomGroup,
         pauseDuration = pauseDuration,
     )
 

@@ -81,7 +81,7 @@ class MoveToDialog(
             }
             .create()
 
-        dialog?.window?.setType(OverlayManager.OVERLAY_WINDOW_TYPE)
+        dialog?.window?.setType(OverlayManager.overlayWindowType)
     }
 
     override fun onStart() {

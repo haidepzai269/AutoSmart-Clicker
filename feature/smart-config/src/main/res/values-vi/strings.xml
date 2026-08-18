@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+* Copyright (C) 2026 Kevin Buzeau
+*
+* This program is free software: you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation, either version 3 of the License, or
+* (at your option) any later version.
+*
+* This program is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with this program.  If not, see <http://www.gnu.org/licenses/>.
+-->
+<!--
+    Deliberately partial: only the colour gate is translated here.
+
+    The option it turns on is the one a user reaches for after the detector has already fired on
+    the wrong thing, and the wording is what tells them which of the two settings on that screen
+    they actually need. The rest of the module falls back to the default language, as the French
+    and Chinese translations next to this one already do for a third of their strings.
+-->
+<resources>
+
+    <string name="field_color_gate_title">Phân biệt màu</string>
+    <string name="field_color_gate_desc_off">Cùng hình dạng nhưng khác màu vẫn bị nhận</string>
+    <string name="field_color_gate_desc_on">Chỉ đúng màu này mới được tính là khớp</string>
+    <string name="field_title_condition_color_tolerance">Sai lệch màu cho phép</string>
+    <string name="field_color_gate_swatch_label">Màu đã khoá: %1$s</string>
+    <string name="field_color_gate_swatch_unknown">Màu đã khoá: đang đọc ảnh…</string>
+    <string name="content_desc_color_gate_swatch">Màu đã khoá cho điều kiện này</string>
+
+</resources>

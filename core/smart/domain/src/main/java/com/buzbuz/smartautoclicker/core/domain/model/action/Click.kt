@@ -19,6 +19,7 @@ package com.buzbuz.smartautoclicker.core.domain.model.action
 import android.graphics.Point
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.database.entity.ClickPositionType
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
 
 /**
  * Click action.
@@ -46,6 +47,8 @@ data class Click(
     val clickOffsetRandomRange: Point? = null,
     val clickZone: RandomZone? = null,
     val trackIndex: Int = DEFAULT_TRACK_INDEX,
+    val gestureMode: GestureMode = GestureMode.SINGLE,
+    override val randomGroup: Int = NO_RANDOM_GROUP,
 ) : Action() {
 
     /**
@@ -66,12 +69,12 @@ data class Click(
     }
 
     override fun isComplete(): Boolean =
-        super.isComplete() && pressDuration != null && isPositionValid()
+        super.isComplete() && (!gestureMode.needsDuration || pressDuration != null) && isPositionValid()
 
     override fun hashCodeNoIds(): Int =
         name.hashCode() + pressDuration.hashCode() + positionType.hashCode() + position.hashCode() +
                 clickOnConditionId.hashCode() + clickOffset.hashCode() + clickOffsetRandomRange.hashCode() +
-                clickZone.hashCode() + trackIndex.hashCode()
+                clickZone.hashCode() + trackIndex.hashCode() + gestureMode.hashCode() + randomGroup.hashCode()
 
 
     override fun deepCopy(): Click = copy(name = "" + name)

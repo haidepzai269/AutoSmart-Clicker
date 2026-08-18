@@ -20,6 +20,7 @@ import android.graphics.Point
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.database.entity.SwipePositionType as DbSwipePositionType
 import com.buzbuz.smartautoclicker.core.database.entity.SwipeType as DbSwipeType
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
 
 /**
  * Swipe action.
@@ -46,6 +47,8 @@ data class Swipe(
     val fromZone: RandomZone? = null,
     val toZone: RandomZone? = null,
     val trackIndex: Int = DEFAULT_TRACK_INDEX,
+    val gestureMode: GestureMode = GestureMode.SINGLE,
+    override val randomGroup: Int = NO_RANDOM_GROUP,
 ) : Action() {
 
     enum class SwipeType {
@@ -65,7 +68,8 @@ data class Swipe(
     }
 
     override fun isComplete(): Boolean {
-        if (!super.isComplete() || swipeDuration == null) return false
+        if (!super.isComplete()) return false
+        if (gestureMode.needsDuration && swipeDuration == null) return false
         if (from == null && fromZone == null) return false
         return when (toPositionType) {
             PositionType.USER_SELECTED -> to != null || toZone != null
@@ -76,7 +80,8 @@ data class Swipe(
     override fun hashCodeNoIds(): Int =
         name.hashCode() + swipeDuration.hashCode() + from.hashCode() + to.hashCode() +
                 swipeType.hashCode() + toPositionType.hashCode() + toConditionId.hashCode() +
-                fromZone.hashCode() + toZone.hashCode() + trackIndex.hashCode()
+                fromZone.hashCode() + toZone.hashCode() + trackIndex.hashCode() + gestureMode.hashCode() +
+                randomGroup.hashCode()
 
     override fun deepCopy(): Swipe = copy(name = "" + name)
 }

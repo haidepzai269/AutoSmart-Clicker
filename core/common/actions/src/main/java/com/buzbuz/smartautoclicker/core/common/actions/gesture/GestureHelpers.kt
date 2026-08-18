@@ -25,8 +25,8 @@ import com.buzbuz.smartautoclicker.core.base.extensions.safeLineTo
 import com.buzbuz.smartautoclicker.core.base.extensions.safeMoveTo
 import com.buzbuz.smartautoclicker.core.common.actions.utils.MAXIMUM_STROKE_DURATION_MS
 import com.buzbuz.smartautoclicker.core.common.actions.utils.MINIMUM_STROKE_DURATION_MS
-import com.buzbuz.smartautoclicker.core.common.actions.utils.RANDOMIZATION_DURATION_MAX_OFFSET_MS
 import com.buzbuz.smartautoclicker.core.common.actions.utils.RANDOMIZATION_POSITION_MAX_OFFSET_PX
+import com.buzbuz.smartautoclicker.core.common.actions.utils.randomizationDurationOffsetMs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -131,7 +131,7 @@ fun GestureDescription.Builder.addSingleStroke(
 }
 
 internal fun getActualStrokeDuration(durationMs: Long, random: Random?): Long =
-    (random?.nextLongInOffset(durationMs, RANDOMIZATION_DURATION_MAX_OFFSET_MS) ?: durationMs)
+    (random?.nextLongInOffset(durationMs, randomizationDurationOffsetMs(durationMs)) ?: durationMs)
         .toNormalizedStrokeDurationMs()
 
 private fun Long.toNormalizedStrokeStartTime(): Long =

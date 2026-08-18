@@ -58,9 +58,14 @@ import javax.inject.Singleton
         AutoMigration (from = 21, to = 22),
         AutoMigration (from = 22, to = 23),
         AutoMigration (from = 23, to = 24),
+        AutoMigration (from = 24, to = 25),
+        AutoMigration (from = 25, to = 26),
+        AutoMigration (from = 26, to = 27),
+        AutoMigration (from = 27, to = 28),
+        AutoMigration (from = 28, to = 29),
     ]
 )
 abstract class ClickDatabase : ScenarioDatabase()
 
 /** Current version of the database. */
-const val CLICK_DATABASE_VERSION = 24
+const val CLICK_DATABASE_VERSION = 29

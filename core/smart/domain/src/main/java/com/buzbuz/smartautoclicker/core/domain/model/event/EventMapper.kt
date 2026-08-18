@@ -40,6 +40,9 @@ private fun ImageEvent.toEntity() = EventEntity(
     conditionOperator = conditionOperator,
     priority = priority,
     keepDetecting = keepDetecting,
+    backgroundLane = backgroundLane,
+    humanReaction = humanReaction,
+    randomGroup = randomGroup,
     enabledOnStart = enabledOnStart,
     type = EventType.IMAGE_EVENT,
 )
@@ -73,6 +76,9 @@ internal fun CompleteEventEntity.toDomainImageEvent(cleanIds: Boolean = false): 
         priority = event.priority,
         enabledOnStart = event.enabledOnStart,
         keepDetecting = event.keepDetecting == true,
+        backgroundLane = event.backgroundLane,
+        humanReaction = event.humanReaction,
+        randomGroup = event.randomGroup,
         actions = actions.map { it.toDomain(cleanIds) }.sortedByPriority().toMutableList(),
         conditions = conditions.map { it.toDomain(cleanIds) as ImageCondition }.sortedByPriority().toMutableList(),
     )

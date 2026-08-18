@@ -31,6 +31,9 @@ interface DebuggingRepository {
     /** The last event that has been matched, with all interpreted conditions results. */
     val lastImageEventProcessed: Flow<DebugLiveEventOccurrence?>
 
+    /** The Events that matched most recently, newest first, one entry per Event. */
+    val recentEventsFulfilled: Flow<List<DebugLiveEventOccurrence>>
+
     /** Tells if a debug report is available. */
     val isDebugReportAvailable: StateFlow<Boolean>
 

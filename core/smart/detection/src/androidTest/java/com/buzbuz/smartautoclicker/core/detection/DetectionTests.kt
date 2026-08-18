@@ -30,6 +30,7 @@ import com.buzbuz.smartautoclicker.core.detection.data.getInsideButTallerThanDet
 import com.buzbuz.smartautoclicker.core.detection.data.getInsideButWiderThanDetectionArea
 import com.buzbuz.smartautoclicker.core.detection.data.getValidCustomDetectionArea
 import com.buzbuz.smartautoclicker.core.detection.data.isValid
+import com.buzbuz.smartautoclicker.core.detection.utils.TEST_CONDITION_ID
 import com.buzbuz.smartautoclicker.core.detection.utils.TEST_DETECTION_THRESHOLD_ALL
 import com.buzbuz.smartautoclicker.core.detection.utils.loadTestBitmap
 import org.junit.After
@@ -185,6 +186,7 @@ class DetectionTests {
             setScreenBitmap(screenBitmap, "")
 
             val results = detectCondition(
+                conditionId = TEST_CONDITION_ID,
                 conditionBitmap = conditionBitmap,
                 conditionWidth = conditionBitmap.width,
                 conditionHeight = conditionBitmap.height,

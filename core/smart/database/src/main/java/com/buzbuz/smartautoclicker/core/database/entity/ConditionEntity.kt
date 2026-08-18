@@ -49,6 +49,9 @@ import kotlinx.serialization.Serializable
  * @param detectionType the type of detection. Can be any of the values defined in
  *                      [com.buzbuz.smartautoclicker.domain.DetectionType].
  * @param shouldBeDetected true if this condition should be detected to be true, false if it should not be found.
+ * @param colorTolerance the accepted gap between the average colour of the condition and of the screen content, in
+ *                       levels (0-255). Null when the colours should not be checked at all, which is what every
+ *                       condition saved before this column existed means.
  */
 @Entity(
     tableName = CONDITION_TABLE,
@@ -81,6 +84,7 @@ data class ConditionEntity(
     @ColumnInfo(name = "detection_area_top") val detectionAreaTop: Int? = null,
     @ColumnInfo(name = "detection_area_right") val detectionAreaRight: Int? = null,
     @ColumnInfo(name = "detection_area_bottom") val detectionAreaBottom: Int? = null,
+    @ColumnInfo(name = "color_tolerance") val colorTolerance: Int? = null,
 
     // ConditionType.ON_BROADCAST_RECEIVED
     @ColumnInfo(name = "broadcast_action") val broadcastAction: String? = null,

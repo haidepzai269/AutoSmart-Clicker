@@ -19,6 +19,8 @@ package com.buzbuz.smartautoclicker.core.domain.model.action
 import android.os.Build
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.buzbuz.smartautoclicker.core.database.entity.CompleteActionEntity
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
 import com.buzbuz.smartautoclicker.core.domain.model.action.mapper.toDomain
 import com.buzbuz.smartautoclicker.core.domain.model.action.mapper.toEntity
 
@@ -110,5 +112,36 @@ class ActionMapperTests {
             ActionTestsData.getNewToggleEvent(eventId = ActionTestsData.ACTION_EVENT_ID),
             ActionTestsData.getNewToggleEventEntity(eventId = ActionTestsData.ACTION_EVENT_ID).toDomain(),
         )
+    }
+
+    /**
+     * The group has to survive the round trip, for each of the three types that can carry one.
+     *
+     * A group lost on the way to the database is the worst failure this feature has: the alternatives stop being
+     * alternatives and every one of them runs, so the event taps two or three times where it should tap once, and
+     * nothing anywhere reports it. Checked per type because each type has its own hand written mapper pair, so
+     * getting it right in one says nothing about the others.
+     */
+    @Test
+    fun randomGroup_survivesTheRoundTrip() {
+        val click = ActionTestsData.getNewClick(eventId = ActionTestsData.ACTION_EVENT_ID).copy(randomGroup = 2)
+        val swipe = ActionTestsData.getNewSwipe(eventId = ActionTestsData.ACTION_EVENT_ID).copy(randomGroup = 3)
+        val pause = ActionTestsData.getNewPause(eventId = ActionTestsData.ACTION_EVENT_ID).copy(randomGroup = 4)
+
+        assertEquals(2, click.toEntity().randomGroup)
+        assertEquals(3, swipe.toEntity().randomGroup)
+        assertEquals(4, pause.toEntity().randomGroup)
+
+        assertEquals(click, CompleteActionEntity(click.toEntity(), emptyList(), emptyList()).toDomain())
+        assertEquals(swipe, CompleteActionEntity(swipe.toEntity(), emptyList(), emptyList()).toDomain())
+        assertEquals(pause, CompleteActionEntity(pause.toEntity(), emptyList(), emptyList()).toDomain())
+    }
+
+    /** The default has to be "not an alternative", or every existing action silently joins group zero's lottery. */
+    @Test
+    fun randomGroup_defaultsToNoGroup() {
+        assertEquals(NO_RANDOM_GROUP, ActionTestsData.getNewClick(eventId = ActionTestsData.ACTION_EVENT_ID).randomGroup)
+        assertEquals(NO_RANDOM_GROUP, ActionTestsData.getNewSwipe(eventId = ActionTestsData.ACTION_EVENT_ID).randomGroup)
+        assertEquals(NO_RANDOM_GROUP, ActionTestsData.getNewPause(eventId = ActionTestsData.ACTION_EVENT_ID).randomGroup)
     }
 }

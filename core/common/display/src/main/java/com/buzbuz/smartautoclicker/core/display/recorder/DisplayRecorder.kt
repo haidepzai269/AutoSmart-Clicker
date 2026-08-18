@@ -140,6 +140,10 @@ class DisplayRecorder @Inject internal constructor(
         imageReaderProxy.getLastFrame()
     }
 
+    /** Whether the bitmap handed back by the last [acquireLatestBitmap] was a newly captured screen. */
+    val lastBitmapWasFresh: Boolean
+        get() = imageReaderProxy.lastFrameWasFresh
+
     suspend fun takeScreenshot(completion: suspend (Bitmap) -> Unit) {
         var finished = false
         do {

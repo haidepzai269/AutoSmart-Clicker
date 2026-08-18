@@ -18,3 +18,10 @@ package com.buzbuz.smartautoclicker.core.detection.utils
 
 /** Allow to always returns the best match, even if not up to standards. */
 internal const val TEST_DETECTION_THRESHOLD_ALL = 100
+
+/**
+ * Condition identity for tests running a single condition.
+ *
+ * Each test builds its own detector, so the cache keyed on this id never outlives one test.
+ */
+internal const val TEST_CONDITION_ID = 1L

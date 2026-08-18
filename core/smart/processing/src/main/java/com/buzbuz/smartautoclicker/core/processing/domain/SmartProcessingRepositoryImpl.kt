@@ -184,6 +184,11 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
     }
 
     override fun stopScreenRecord() {
+        // Cancelled here too, not only in stopDetection: this is the path a full shutdown takes, and a countdown
+        // left running on the singleton scope came back minutes later to stop an unrelated, newer run.
+        autoStopJob?.cancel()
+        autoStopJob = null
+
         projectionErrorHandler = null
 
         detectorEngine.apply {

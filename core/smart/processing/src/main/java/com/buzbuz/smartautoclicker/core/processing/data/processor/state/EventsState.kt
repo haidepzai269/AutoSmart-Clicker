@@ -16,6 +16,8 @@
  */
 package com.buzbuz.smartautoclicker.core.processing.data.processor.state
 
+import java.util.concurrent.ConcurrentHashMap
+
 import com.buzbuz.smartautoclicker.core.base.interfaces.sortedByPriority
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
@@ -120,7 +122,12 @@ internal class EventsState(
 private class EventList<T : Event>(events: List<T>) {
 
     /** Set of enabled events ids. */
-    private val enabledEventsMap: MutableMap<Long, T> = mutableMapOf()
+    /*
+     * Concurrent because it no longer has a single writer: a background lane executes its actions on its own
+     * dispatcher, and a Toggle Event action there writes this map while the ordered loop is reading it. A plain
+     * HashMap loses enables and disables under that, and can spin on a corrupted bucket.
+     */
+    private val enabledEventsMap: MutableMap<Long, T> = ConcurrentHashMap()
     /** Map of the all events. */
     private val eventsMap: Map<Long, T> = buildMap {
         events.forEach { event ->

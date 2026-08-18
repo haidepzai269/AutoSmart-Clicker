@@ -16,6 +16,10 @@
  */
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.action.pause
 
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
+import com.buzbuz.smartautoclicker.core.domain.model.action.Action
+import com.buzbuz.smartautoclicker.feature.smart.config.R
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.getRandomGroupDescription
 import android.content.Context
 import android.content.SharedPreferences
 
@@ -108,6 +112,32 @@ class PauseViewModel @Inject constructor(
      * Set the name of the pause.
      * @param name the new name.
      */
+        /**
+     * Which alternatives this Action is drawn against, and who the others are.
+     *
+     * Named rather than lettered only: "Group A" alone would make the user open every other Action of the Event to
+     * find out what it is an alternative to.
+     */
+    val randomGroupDescription: Flow<String> = configuredPause
+        .map { action ->
+            context.getRandomGroupDescription(
+                group = action.randomGroup,
+                otherMemberNames = (editionRepository.editionState.getEditedEventActions<Action>() ?: emptyList())
+                    .filter { other -> other.randomGroup == action.randomGroup && other.id != action.id }
+                    .map { other -> other.name ?: "" },
+                noneRes = R.string.field_action_random_group_none,
+            )
+        }
+
+    fun getRandomGroup(): Int =
+        editionRepository.editionState.getEditedAction<Pause>()?.randomGroup ?: NO_RANDOM_GROUP
+
+    fun setRandomGroup(group: Int) {
+        editionRepository.editionState.getEditedAction<Pause>()?.let { action ->
+            editionRepository.updateEditedAction(action.copy(randomGroup = group))
+        }
+    }
+
     fun setName(name: String) {
         editionRepository.editionState.getEditedAction<Pause>()?.let { pause ->
             editionRepository.updateEditedAction(pause.copy(name = "" + name))

@@ -16,6 +16,7 @@
  */
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.image
 
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.text.InputFilter
@@ -150,6 +151,24 @@ class ImageConditionDialog(
                 setSliderRange(0f, MAX_THRESHOLD)
                 setOnValueChangedFromUserListener { value -> viewModel.setThreshold(value.roundToInt()) }
             }
+
+            fieldColorGate.apply {
+                setTitle(context.getString(R.string.field_color_gate_title))
+                setupDescriptions(
+                    listOf(
+                        context.getString(R.string.field_color_gate_desc_off),
+                        context.getString(R.string.field_color_gate_desc_on),
+                    )
+                )
+                setOnClickListener { viewModel.toggleColorGate() }
+            }
+
+            fieldSliderColorTolerance.apply {
+                setTitle(context.getString(R.string.field_title_condition_color_tolerance))
+                setValueLabelState(isEnabled = true)
+                setSliderRange(MIN_COLOR_TOLERANCE.toFloat(), MAX_COLOR_TOLERANCE)
+                setOnValueChangedFromUserListener { value -> viewModel.setColorTolerance(value.roundToInt()) }
+            }
         }
 
         return viewBinding.root
@@ -169,6 +188,9 @@ class ImageConditionDialog(
                 launch { viewModel.shouldBeDetected.collect(::updateShouldBeDetected) }
                 launch { viewModel.detectionType.collect(::updateDetectionType) }
                 launch { viewModel.threshold.collect(::updateThreshold) }
+                launch { viewModel.isColorGateEnabled.collect(::updateColorGate) }
+                launch { viewModel.colorTolerance.collect(::updateColorTolerance) }
+                launch { viewModel.conditionColor.collect(::updateColorSwatch) }
                 launch { viewModel.conditionCanBeSaved.collect(::updateSaveButton) }
             }
         }
@@ -251,6 +273,35 @@ class ImageConditionDialog(
 
     private fun updateThreshold(newThreshold: Int) {
         viewBinding.fieldSliderThreshold.setSliderValue(newThreshold.toFloat())
+    }
+
+    private fun updateColorGate(isEnabled: Boolean) {
+        viewBinding.fieldColorGate.apply {
+            setChecked(isEnabled)
+            setDescription(if (isEnabled) 1 else 0)
+        }
+
+        // Hidden rather than disabled: a greyed out slider still reads as a setting that applies.
+        viewBinding.layoutColorTolerance.visibility = if (isEnabled) View.VISIBLE else View.GONE
+    }
+
+    private fun updateColorTolerance(tolerance: Int) {
+        viewBinding.fieldSliderColorTolerance.setSliderValue(tolerance.toFloat())
+    }
+
+    private fun updateColorSwatch(color: Int?) {
+        viewBinding.viewColorSwatch.backgroundTintList =
+            if (color == null) null else ColorStateList.valueOf(color)
+
+        viewBinding.textColorSwatch.text =
+            if (color == null) context.getString(R.string.field_color_gate_swatch_unknown)
+            else context.getString(
+                R.string.field_color_gate_swatch_label,
+                // Alpha carries no meaning here -- the gate only ever compares the three colour
+                // channels -- and printing it would only invite the user to read it as part of the
+                // colour being matched.
+                String.format("#%06X", 0xFFFFFF and color),
+            )
     }
 
     private fun updateSaveButton(isValidCondition: Boolean) {

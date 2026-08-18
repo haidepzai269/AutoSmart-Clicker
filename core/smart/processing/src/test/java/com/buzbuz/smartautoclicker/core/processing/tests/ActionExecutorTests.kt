@@ -28,8 +28,11 @@ import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
 import com.buzbuz.smartautoclicker.core.domain.model.AND
 import com.buzbuz.smartautoclicker.core.domain.model.EXACT
 import com.buzbuz.smartautoclicker.core.domain.model.OR
+import com.buzbuz.smartautoclicker.core.common.actions.degradation.DegradationKind
+import com.buzbuz.smartautoclicker.core.common.actions.degradation.DegradationReporter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
+import com.buzbuz.smartautoclicker.core.domain.model.action.GestureMode
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
 import com.buzbuz.smartautoclicker.core.domain.model.action.RandomZone
 import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
@@ -295,7 +298,7 @@ class ActionExecutorTests {
     }
 
     @Test
-    fun execute_sameTrack_serializedInBatch() = runTest {
+    fun execute_sameTrack_dispatchedSeparately() = runTest {
         val firstClick = getNewDefaultClickUserPos(1, trackIndex = TEST_TRACK_1)
         val secondSwipe = getNewDefaultSwipe(2, trackIndex = TEST_TRACK_1)
 
@@ -304,13 +307,19 @@ class ActionExecutorTests {
             results = ConditionsResults(),
         )
 
+        /*
+         * One gesture each, not one gesture holding both. A batch is for presses that
+         * happen at the same moment; two presses on one track merely follow each
+         * other, and packing them together builds a description spanning the whole
+         * sequence. The system turns those into a pointer stream that crashes
+         * whichever application receives it.
+         */
         val gestureCaptor = argumentCaptor<GestureDescription>()
-        verify(mockAndroidExecutor).dispatchGesture(gestureCaptor.capture())
-        assertActionGesture(
-            gestureCaptor.lastValue,
-            expectedStrokeCount = 2,
-            expectedStartTimes = listOf(0L, TEST_DURATION),
-        )
+        verify(mockAndroidExecutor, times(2)).dispatchGesture(gestureCaptor.capture())
+
+        gestureCaptor.allValues.forEach { gesture ->
+            assertActionGesture(gesture, expectedStrokeCount = 1, expectedStartTimes = listOf(0L))
+        }
     }
 
     @Test
@@ -422,5 +431,78 @@ class ActionExecutorTests {
         noRandomExecutor.executeActions(event, ConditionsResults())
 
         verify(mockAndroidExecutor).dispatchGesture(anyNotNull())
+    }
+
+    /**
+     * Hold only runs on an Event set to run in the background. Reaching the ordered loop with it
+     * means the action does something other than what it says, and the user's report of that is
+     * "I chose Hold and it just tapped" - so it has to be counted, not only logged.
+     */
+    @Test
+    fun execute_holdClick_inOrderedLoop_reportsModeNotHonoured() = runTest {
+        val reporter = DegradationReporter()
+        val executor = ActionExecutor(
+            mockAndroidExecutor, mockProcessingState, randomize = false, degradationReporter = reporter,
+        )
+        // No duration, which is exactly what a hold looks like: the mode does not ask for one.
+        val click = getNewDefaultClickUserPos(1).copy(pressDuration = null, gestureMode = GestureMode.HOLD)
+
+        executor.executeActions(getNewDefaultEvent(actions = listOf(click)), ConditionsResults())
+
+        assertEquals(1, reporter.counts.value[DegradationKind.MODE_NOT_HONOURED])
+    }
+
+    /**
+     * The whole point of holding a swipe: a floating joystick re-centers under the finger on press, so the direction
+     * is the vector between where the press landed and where the contact is now. Pressing at the destination and
+     * staying there produces no direction at all, which on screen looks like the character standing still.
+     */
+    @Test
+    fun holdSwipe_pressesAtTheStart_thenTravelsToTheEnd() = runTest {
+        mockWhen(mockAndroidExecutor.holdStart(any(), any(), any())).thenReturn(true)
+        mockWhen(mockAndroidExecutor.holdMoveTo(any(), any(), any())).thenReturn(true)
+        val swipe = getNewDefaultSwipe(1).copy(gestureMode = GestureMode.HOLD)
+
+        assertTrue(actionExecutor.holdSwipe(slot = 10, swipe = swipe))
+
+        inOrder(mockAndroidExecutor) {
+            verify(mockAndroidExecutor).holdStart(10, TEST_X1, TEST_Y1)
+            verify(mockAndroidExecutor).holdMoveTo(10, TEST_X2, TEST_Y2)
+        }
+    }
+
+    @Test
+    fun holdSwipe_doesNotTravel_whenThePressWasRefused() = runTest {
+        mockWhen(mockAndroidExecutor.holdStart(any(), any(), any())).thenReturn(false)
+        val swipe = getNewDefaultSwipe(1).copy(gestureMode = GestureMode.HOLD)
+
+        assertFalse(actionExecutor.holdSwipe(slot = 10, swipe = swipe))
+
+        verify(mockAndroidExecutor, never()).holdMoveTo(any(), any(), any())
+    }
+
+    @Test
+    fun holdSwipe_refuses_whenThePointsAreMissing() = runTest {
+        val swipe = getNewDefaultSwipe(1).copy(gestureMode = GestureMode.HOLD, from = null, to = null)
+
+        assertFalse(actionExecutor.holdSwipe(slot = 10, swipe = swipe))
+
+        verify(mockAndroidExecutor, never()).holdStart(any(), any(), any())
+    }
+
+    /** The ordinary case must stay quiet, or the count means nothing. */
+    @Test
+    fun execute_singleClick_reportsNothing() = runTest {
+        val reporter = DegradationReporter()
+        val executor = ActionExecutor(
+            mockAndroidExecutor, mockProcessingState, randomize = false, degradationReporter = reporter,
+        )
+
+        executor.executeActions(
+            getNewDefaultEvent(actions = listOf(getNewDefaultClickUserPos(1))),
+            ConditionsResults(),
+        )
+
+        assertTrue(reporter.counts.value.isEmpty())
     }
 }

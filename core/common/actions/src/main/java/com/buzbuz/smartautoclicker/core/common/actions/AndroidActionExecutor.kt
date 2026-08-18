@@ -17,23 +17,55 @@
 package com.buzbuz.smartautoclicker.core.common.actions
 
 import android.accessibilityservice.AccessibilityService
+import android.app.Service
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import com.buzbuz.smartautoclicker.core.base.Dumpable
 import com.buzbuz.smartautoclicker.core.common.actions.model.ActionNotificationRequest
+import kotlinx.coroutines.flow.StateFlow
+
+/** Where the injection path that can hold a contact is in its startup. */
+enum class RootBackendState {
+    /** Never tried, or tried and reset for another go. */
+    NOT_STARTED,
+    /** Startup running: su may be sitting on a manager dialog nobody has answered yet. */
+    STARTING,
+    /** Up, and gestures take it. */
+    READY,
+    /** Tried and failed. Everything takes the accessibility path. */
+    UNAVAILABLE,
+}
 
 interface AndroidActionExecutor: Dumpable {
+
+    /**
+     * Where the root injection path is right now, for anything that wants to report it.
+     *
+     * Read-only and free of side effects, unlike the internal check the dispatch path uses: merely
+     * observing this must never start the daemon, because starting it raises a su prompt. A screen
+     * asking "can this device hold a contact" wants
+     * [com.buzbuz.smartautoclicker.core.settings.SettingsRepository.lastKnownRootAvailabilityFlow]
+     * instead; this one only says what the current service instance has managed so far, and reads
+     * NOT_STARTED on a perfectly rooted device that has not run a scenario yet.
+     */
+    val rootBackendState: StateFlow<RootBackendState>
 
     /**
      * Initialize the executor.
      *
      * No action can be executed until this method is called.
      *
-     * @param service the Android AccessibilityService allowing to execute the actions. It will be kept as a weak
-     * reference to avoid any potential leak, so if actions are not executed after init call, you might need to check if
-     * the service is correctly started.
+     * @param service the service hosting the executor, used as a context and to read the real display size. Kept as a
+     * weak reference to avoid any potential leak, so if actions are not executed after init call, you might need to
+     * check if the service is correctly started.
+     * @param accessibilityService the same service when it is an accessibility one, null when the app runs without
+     * that permission. Null is a supported state, not a broken one: the root injection path covers gestures on its
+     * own, and the point of running without an accessibility service is to be absent from
+     * AccessibilityManager.getEnabledAccessibilityServiceList. What it costs is everything with no root equivalent --
+     * the gesture fallback, the global actions, and writing text on the focused item -- which report a degradation
+     * rather than failing silently.
      */
-    fun init(service: AccessibilityService)
+    fun init(service: Service, accessibilityService: AccessibilityService?)
 
     /** Reset internal state. Actions currently executing will be cancelled. */
     fun resetState()
@@ -60,6 +92,68 @@ interface AndroidActionExecutor: Dumpable {
      * @param gestureDescription The gesture to dispatch
      */
     suspend fun dispatchGesture(gestureDescription: GestureDescription)
+
+    /**
+     * Break off whatever injection is in flight, releasing anyone waiting on it.
+     *
+     * The precise injection path answers over a pipe, and a pipe read ends on neither
+     * thread interruption nor coroutine cancellation: cancelling an injecting
+     * coroutine does not stop it, and joining that coroutine -- which is what stopping
+     * a scenario does -- waits for an answer that may never come. Tearing the path
+     * down closes the pipe, and closing the pipe is the only thing the read obeys.
+     *
+     * A last resort rather than part of a normal stop: it costs the daemon, which has
+     * to be started again, prompt included. Not suspending on purpose -- a rescue that
+     * can itself block is not one.
+     */
+    fun abortPendingInjection()
+
+    /** Whether any contact is currently held down by [holdStart]. */
+    val isHolding: Boolean
+
+    /**
+     * Slots a held contact may take, starting the injection path if it is not up yet.
+     * Empty when it cannot hold at all.
+     *
+     * Suspending, and starting rather than merely reporting, because the path that
+     * can hold a contact comes up on first use. A caller that only ever holds never
+     * triggers that by itself, so a plain query would answer "no slots" forever and
+     * every hold would quietly become a repeat.
+     */
+    suspend fun holdSlots(): IntRange
+
+    /**
+     * Press at [x], [y] on [slot] and keep the contact down until [holdRelease].
+     *
+     * Unlike [dispatchGesture], which always describes a closed press and release,
+     * this leaves the screen touched for as long as the caller wants. It only works
+     * on the injection path that owns the contact rather than handing a finished
+     * gesture to the system, and returns false when that path is unavailable. A
+     * caller that cannot hold must not quietly fall back to a closed gesture: the
+     * two mean different things to the application being driven.
+     *
+     * Each held contact needs a slot of its own, taken from [holdSlots].
+     */
+    suspend fun holdStart(slot: Int, x: Int, y: Int): Boolean
+
+    /** Travel the contact on [slot] to [x], [y]. False when that slot holds nothing. */
+    suspend fun holdMoveTo(slot: Int, x: Int, y: Int): Boolean
+
+    /**
+     * Nudge the contact on [slot] by one of the micro movements a hand produces while
+     * pressing. A contact left perfectly motionless is both recognizable and, past a
+     * timeout, lifted by the daemon as a stuck one.
+     *
+     * Call it again after [nextKeepAliveDelayMs]. The waiting belongs to the caller,
+     * where cancelling the scenario can interrupt it.
+     */
+    suspend fun holdKeepAlive(slot: Int): Boolean
+
+    /** How long to wait before the next [holdKeepAlive]. */
+    fun nextKeepAliveDelayMs(): Long
+
+    /** Lift the contact on [slot]. False when that slot held nothing. */
+    suspend fun holdRelease(slot: Int): Boolean
 
     /**
      * Performs a global action.

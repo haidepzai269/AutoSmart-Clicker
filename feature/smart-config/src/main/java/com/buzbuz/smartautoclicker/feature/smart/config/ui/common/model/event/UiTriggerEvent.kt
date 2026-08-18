@@ -30,6 +30,8 @@ data class UiTriggerEvent(
     @field:StringRes val enabledOnStartTextRes: Int,
     @field:DrawableRes val enabledOnStartIconRes: Int,
     val haveError: Boolean,
+    val selectionMode: Boolean = false,
+    val isSelected: Boolean = false,
 ) : UiEvent()
 
 fun TriggerEvent.toUiTriggerEvent(inError: Boolean): UiTriggerEvent {

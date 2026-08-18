@@ -18,6 +18,7 @@ package com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.image
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import android.view.View
 
@@ -95,6 +96,33 @@ class ImageConditionViewModel @Inject constructor(
     val conditionBitmap: Flow<Bitmap?> = configuredCondition.map { condition ->
         bitmapRepository.getConditionBitmap(condition)
     }.flowOn(Dispatchers.IO)
+
+    /** Whether the colours are part of what this condition asks. Off means only its shape is. */
+    val isColorGateEnabled: Flow<Boolean> = configuredCondition
+        .map { condition -> condition.colorTolerance != null }
+        .distinctUntilChanged()
+
+    /**
+     * The colour gap currently allowed, or the value the slider starts on once the gate is turned on.
+     *
+     * The gate being off is carried by [isColorGateEnabled], not by this: a slider showing nothing has nowhere to
+     * start from the moment the user flips the switch.
+     */
+    val colorTolerance: Flow<Int> = configuredCondition
+        .map { condition -> condition.colorTolerance ?: DEFAULT_COLOR_TOLERANCE }
+
+    /**
+     * The colour the gate holds candidates to, for display only.
+     *
+     * Worked out here a second time rather than read back from the detector, which computes it natively on the
+     * scaled condition and is not reachable from a config dialog. The two can land a level or two apart; what
+     * matters is that the user sees which colour their crop actually captured, not the exact number the matcher
+     * uses. Nothing is ever saved from this -- the image stays the only source of truth for the colour, so a
+     * recaptured condition cannot end up matched against the colour of the one it replaced.
+     */
+    val conditionColor: Flow<Int?> = conditionBitmap
+        .map { bitmap -> bitmap?.averageOpaqueColor() }
+        .flowOn(Dispatchers.Default)
     /** Tells if the configured condition is valid and can be saved. */
     val conditionCanBeSaved: Flow<Boolean> = editionRepository.editionState.editedImageConditionState.map { condition ->
         condition.canBeSaved
@@ -146,6 +174,28 @@ class ImageConditionViewModel @Inject constructor(
         }
     }
 
+    /** Turn the colour check on or off for the configured condition. */
+    fun toggleColorGate() {
+        updateEditedCondition { oldCondition ->
+            oldCondition.copy(
+                colorTolerance =
+                    if (oldCondition.colorTolerance != null) null
+                    else DEFAULT_COLOR_TOLERANCE,
+            )
+        }
+    }
+
+    /**
+     * Set how far the colours may sit apart, in levels.
+     * Ignored while the gate is off: there is no value to change until the user turns it on.
+     */
+    fun setColorTolerance(value: Int) {
+        updateEditedCondition { oldCondition ->
+            if (oldCondition.colorTolerance == null) null
+            else oldCondition.copy(colorTolerance = value.coerceIn(MIN_COLOR_TOLERANCE, MAX_COLOR_TOLERANCE.toInt()))
+        }
+    }
+
     fun isConditionRelatedToClick(): Boolean =
         editionRepository.editionState.isEditedConditionReferencedByClick()
 
@@ -191,6 +241,54 @@ class ImageConditionViewModel @Inject constructor(
     )
 }
 
+/**
+ * Average colour of the pixels that belong to this image, ARGB, alpha forced opaque.
+ *
+ * Mirrors what the detector does natively: pixels the image declares transparent are the ones behind the shape
+ * rather than part of it, so they are left out -- unless so few pixels are left that the average would be noise,
+ * in which case the whole rectangle is used, exactly as the matcher's own mask does.
+ */
+private fun Bitmap.averageOpaqueColor(): Int? {
+    if (width <= 0 || height <= 0) return null
+
+    val pixels = IntArray(width * height)
+    getPixels(pixels, 0, width, 0, 0, width, height)
+
+    var redSum = 0L
+    var greenSum = 0L
+    var blueSum = 0L
+    var opaqueCount = 0
+
+    pixels.forEach { pixel ->
+        if (Color.alpha(pixel) < OPAQUE_ALPHA_THRESHOLD) return@forEach
+
+        redSum += Color.red(pixel)
+        greenSum += Color.green(pixel)
+        blueSum += Color.blue(pixel)
+        opaqueCount++
+    }
+
+    if (opaqueCount < MIN_OPAQUE_PIXELS) {
+        // Nothing substantial declared itself part of the shape. Averaging a handful of pixels says
+        // nothing, so fall back to the whole rectangle rather than show a colour read off noise.
+        opaqueCount = pixels.size
+        redSum = 0L; greenSum = 0L; blueSum = 0L
+        pixels.forEach { pixel ->
+            redSum += Color.red(pixel)
+            greenSum += Color.green(pixel)
+            blueSum += Color.blue(pixel)
+        }
+    }
+
+    if (opaqueCount == 0) return null
+
+    return Color.rgb(
+        (redSum / opaqueCount).toInt(),
+        (greenSum / opaqueCount).toInt(),
+        (blueSum / opaqueCount).toInt(),
+    )
+}
+
 data class DetectionTypeState(
     @param:DetectionType val type: Int,
     val areaText: String,
@@ -198,3 +296,20 @@ data class DetectionTypeState(
 
 /** The maximum threshold value selectable by the user. */
 const val MAX_THRESHOLD = 20f
+
+/**
+ * Colour gap the gate starts on, in levels.
+ *
+ * Sits just above the gap the matcher already refuses on a flat channel, so a condition that turns the gate on
+ * without touching the slider is held to something at least as strict as what it was getting before.
+ */
+const val DEFAULT_COLOR_TOLERANCE = 24
+/** Tightest gap worth offering. Below this, screen compression and anti-aliasing alone can fail a real match. */
+const val MIN_COLOR_TOLERANCE = 4
+/** Loosest gap worth offering. Past this the gate stops separating anything a user would call two colours. */
+const val MAX_COLOR_TOLERANCE = 96f
+
+/** Alpha at and above which a pixel counts as part of the condition. Same cut the native mask uses. */
+private const val OPAQUE_ALPHA_THRESHOLD = 127
+/** Fewer opaque pixels than this describe no shape, and the native side drops the mask too. */
+private const val MIN_OPAQUE_PIXELS = 16

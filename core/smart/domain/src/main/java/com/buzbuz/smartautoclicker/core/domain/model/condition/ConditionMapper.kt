@@ -44,6 +44,7 @@ internal fun ImageCondition.toEntity() = ConditionEntity(
     detectionAreaTop = detectionArea?.top,
     detectionAreaRight = detectionArea?.right,
     detectionAreaBottom = detectionArea?.bottom,
+    colorTolerance = colorTolerance,
 )
 
 internal fun TriggerCondition.toEntity(): ConditionEntity = when (this) {
@@ -125,6 +126,7 @@ private fun ConditionEntity.toDomainImageCondition(cleanIds: Boolean = false): I
         detectionType = detectionType!!,
         detectionArea = getDetectionArea(),
         shouldBeDetected = shouldBeDetected ?: true,
+        colorTolerance = colorTolerance,
     )
 
 private fun ConditionEntity.toDomainBroadcastReceived(cleanIds: Boolean = false): TriggerCondition =

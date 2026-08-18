@@ -22,6 +22,7 @@
 #include <string>
 
 #include "jni/jni.hpp"
+#include "logs/log.h"
 #include "detector/detector.hpp"
 
 using namespace smartautoclicker;
@@ -44,19 +45,31 @@ extern "C" {
         const char* nativeMetricsTag = env->GetStringUTFChars(metricsTag, nullptr);
         if (nativeMetricsTag == nullptr) return;
 
-        auto detector = getDetectorFromJavaRef(env, self);
-        if (!detector) return;
+        /*
+         * A barrier, like detect() has. Two full screen allocations happen behind this call, and OpenCV reports a
+         * failed allocation by throwing. Let that unwind through the JNI frame and it reaches std::terminate, which
+         * is SIGABRT for the whole process -- on a device already short of memory, which is precisely when it throws.
+         * The string also has to be released on every way out, including the early ones.
+         */
+        try {
+            auto detector = getDetectorFromJavaRef(env, self);
+            if (detector) {
+                std::unique_ptr<cv::Mat> screenMat = loadMatFromRGBA8888Bitmap(env, screenBitmap);
+                if (screenMat) detector->setScreenImage(std::move(screenMat), nativeMetricsTag);
+            }
+        } catch (const std::exception& e) {
+            LOGE("SmartAutoClicker", "Can't set the screen image: %s", e.what());
+        } catch (...) {
+            LOGE("SmartAutoClicker", "Can't set the screen image: unknown error");
+        }
 
-        std::unique_ptr<cv::Mat> screenMat = loadMatFromRGBA8888Bitmap(env, screenBitmap);
-        if (!screenMat) return;
-
-        detector->setScreenImage(std::move(screenMat), nativeMetricsTag);
         env->ReleaseStringUTFChars(metricsTag, nativeMetricsTag);
     }
 
     JNIEXPORT void JNICALL Java_com_buzbuz_smartautoclicker_core_detection_NativeDetector_detect(
             JNIEnv *env,
             jobject self,
+            jlong conditionId,
             jobject conditionBitmap,
             jint conditionWidth,
             jint conditionHeight,
@@ -65,6 +78,7 @@ extern "C" {
             jint width,
             jint height,
             jint threshold,
+            jint colorTolerance,
             jobject result
     ) {
         auto detector = getDetectorFromJavaRef(env, self);
@@ -75,11 +89,13 @@ extern "C" {
 
         try {
             setDetectionResult(env,result,detector->detectCondition(
+                    (long long) conditionId,
                     std::move(conditionMat),
                     conditionWidth,
                     conditionHeight,
                     cv::Rect(x, y, width, height),
-                    threshold));
+                    threshold,
+                    colorTolerance));
         } catch (...) {
             releaseBitmapLock(env, conditionBitmap);
             env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "Invalid detection arguments");
@@ -104,6 +120,6 @@ extern "C" {
         auto detector = getDetectorFromJavaRef(env, self);
         if (!detector) return;
 
-        delete getDetectorFromJavaRef(env, self);
+        delete detector;
     }
 }

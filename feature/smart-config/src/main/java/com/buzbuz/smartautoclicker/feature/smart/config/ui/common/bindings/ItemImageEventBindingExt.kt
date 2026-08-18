@@ -39,6 +39,13 @@ fun ItemImageEventBinding.bind(
     textName.text = item.name
     textConditionsCount.text = item.conditionsCountText
 
+    textRandomGroup.apply {
+        visibility = if (item.randomGroupText == null) View.GONE else View.VISIBLE
+        text = item.randomGroupText?.let { group ->
+            root.context.getString(R.string.item_random_group_badge, group)
+        }
+    }
+
     val actionColor = root.context.getThemeColor(if (item.haveError) R.attr.colorError else R.attr.colorOnSurface)
     textActionsCount.text = item.actionsCountText
     textActionsCount.setTextColor(actionColor)
@@ -47,7 +54,12 @@ fun ItemImageEventBinding.bind(
     textEnabled.setText(item.enabledOnStartTextRes)
     iconEnabled.setImageResource(item.enabledOnStartIconRes)
 
-    btnReorder.visibility = if (canDrag) View.VISIBLE else View.GONE
+    // Reorder and selection are mutually exclusive: dragging while picking items would fight the checkboxes.
+    btnReorder.visibility = if (canDrag && !item.selectionMode) View.VISIBLE else View.GONE
+    checkboxSelection.apply {
+        visibility = if (item.selectionMode) View.VISIBLE else View.GONE
+        isChecked = item.isSelected
+    }
 
     root.setOnClickListener { itemClickedListener(item.event) }
 }

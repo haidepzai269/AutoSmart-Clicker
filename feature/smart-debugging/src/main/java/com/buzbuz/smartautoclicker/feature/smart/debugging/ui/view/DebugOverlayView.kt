@@ -13,7 +13,7 @@ import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistat
  * Displays a rectangle at the selected position to represents the detection.
  * @param context the Android context.
  */
-internal class DebugOverlayView(context: Context) : View(context) {
+class DebugOverlayView(context: Context) : View(context) {
 
     private val positiveResultPaint = Paint().apply {
         color = Color.GREEN

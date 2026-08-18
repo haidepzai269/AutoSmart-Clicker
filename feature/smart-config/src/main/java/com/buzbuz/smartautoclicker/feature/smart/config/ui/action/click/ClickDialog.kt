@@ -16,6 +16,7 @@
  */
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.action.click
 
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showRandomGroupDialog
 import android.text.InputFilter
 import android.text.InputType
 import android.util.Log
@@ -60,6 +61,7 @@ import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogConfigActionClickBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.ActionTrackDropdownItem
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.GestureModeDropdownItem
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.OnActionConfigCompleteListener
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.toRandomZone
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.toZoneResult
@@ -117,6 +119,12 @@ class ClickDialog(
             }
             hideSoftInputOnFocusLoss(fieldPressDuration.textField)
 
+            fieldGestureMode.setItems(
+                label = context.getString(R.string.dropdown_gesture_mode_label),
+                items = GestureModeDropdownItem.items,
+                onItemSelected = viewModel::setGestureMode,
+            )
+
             fieldTrack.setItems(
                 label = context.getString(R.string.dropdown_action_track_label),
                 items = ActionTrackDropdownItem.items,
@@ -166,6 +174,15 @@ class ClickDialog(
                 setTitle(context.getString(R.string.field_click_offset_title))
                 setOnClickListener { showClickOffsetDialog() }
             }
+        
+            fieldRandomGroup.apply {
+                setTitle(context.getString(R.string.field_random_group_title))
+                setOnClickListener {
+                    debounceUserInteraction {
+                        context.showRandomGroupDialog(viewModel.getRandomGroup(), viewModel::setRandomGroup)
+                    }
+                }
+            }
         }
 
         return viewBinding.root
@@ -184,8 +201,11 @@ class ClickDialog(
                 launch { viewModel.pressDuration.collect(::updateClickDuration) }
                 launch { viewModel.pressDurationError.collect(viewBinding.fieldPressDuration::setError)}
                 launch { viewModel.trackItem.collect(viewBinding.fieldTrack::setSelectedItem) }
+                launch { viewModel.gestureModeItem.collect(viewBinding.fieldGestureMode::setSelectedItem) }
+                launch { viewModel.isDurationVisible.collect(::updateDurationVisibility) }
                 launch { viewModel.positionStateUi.collect(::updateClickPositionUiState) }
                 launch { viewModel.isValidAction.collect(::updateSaveButton) }
+                launch { viewModel.randomGroupDescription.collect(viewBinding.fieldRandomGroup::setDescription) }
             }
         }
     }
@@ -230,6 +250,12 @@ class ClickDialog(
 
     private fun updateClickName(newName: String?) {
         viewBinding.fieldName.setText(newName)
+    }
+
+    private fun updateDurationVisibility(isVisible: Boolean) {
+        // Hidden rather than disabled: in spam and hold the timings come from the
+        // injection profile, so a greyed out box would still suggest it matters.
+        viewBinding.fieldPressDuration.root.visibility = if (isVisible) View.VISIBLE else View.GONE
     }
 
     private fun updateClickDuration(newDuration: String?) {

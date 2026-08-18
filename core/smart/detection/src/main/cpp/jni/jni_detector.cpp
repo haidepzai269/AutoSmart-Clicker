@@ -36,5 +36,17 @@ Detector* getDetectorFromJavaRef(JNIEnv *env, jobject self) {
         env->FatalError("GetFieldID failed");
 
     jlong nativeObjectPointer = env->GetLongField(self, nativeObjectPointerID);
+
+    /*
+     * Anything that is not a real pointer is nobody's detector.
+     *
+     * The Java side seeds the field with -1 and only fills it in from init(), so a detector closed before it was
+     * initialised hands over 0xFFFF...FFFF -- which is not null, passes every `if (!detector)` guard, and gets
+     * deleted: four unique_ptr members and a map destructed through that address, i.e. an immediate SIGSEGV taking
+     * the whole process with it. The paths that close an uninitialised detector are the ones cleaning up after a
+     * cancelled start, so this fires exactly where something has already gone wrong.
+     */
+    if (nativeObjectPointer <= 0) return nullptr;
+
     return reinterpret_cast<Detector *>(nativeObjectPointer);
 }

@@ -34,6 +34,11 @@ import com.buzbuz.smartautoclicker.core.base.interfaces.Prioritizable
  * @param threshold the accepted difference between the conditions and the screen content, in percent (0-100%).
  * @param detectionType the type of detection for this condition. Must be one of [DetectionType].
  * @param detectionArea the area to detect the condition in if [detectionType] is IN_AREA.
+ * @param colorTolerance how far the average colour on screen may sit from the condition's own before the match is
+ *                       refused, in levels (0-255). Null when the colours are not checked at all, which is the
+ *                       default and what every condition created before this option existed keeps doing: the
+ *                       matching score is blind to a shape being repainted, so the same button in another colour
+ *                       is detected as that button unless this is set.
  */
 data class ImageCondition(
     override val id: Identifier,
@@ -46,6 +51,7 @@ data class ImageCondition(
     @param:DetectionType val detectionType: Int,
     val shouldBeDetected: Boolean,
     val detectionArea: Rect? = null,
+    val colorTolerance: Int? = null,
 ): Condition(), Prioritizable {
 
     /** @return creates a deep copy of this condition. */
@@ -60,5 +66,6 @@ data class ImageCondition(
 
     override fun hashCodeNoIds(): Int =
         name.hashCode() + path.hashCode() + area.hashCode() + threshold.hashCode() + detectionType.hashCode() +
-                shouldBeDetected.hashCode() + detectionArea.hashCode() + priority.hashCode()
+                shouldBeDetected.hashCode() + detectionArea.hashCode() + priority.hashCode() +
+                colorTolerance.hashCode()
 }

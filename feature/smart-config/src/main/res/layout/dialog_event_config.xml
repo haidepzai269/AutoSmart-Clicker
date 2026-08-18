@@ -137,6 +137,21 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"/>
 
+                    <include layout="@layout/include_field_switch"
+                        android:id="@+id/field_background_lane"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+
+                    <include layout="@layout/include_field_switch"
+                        android:id="@+id/field_human_reaction"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+
+                    <include layout="@layout/include_field_selector"
+                        android:id="@+id/field_random_group"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>

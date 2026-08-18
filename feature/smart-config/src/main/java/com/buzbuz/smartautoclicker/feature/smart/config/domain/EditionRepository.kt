@@ -28,6 +28,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.condition.Condition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.feature.smart.config.data.ScenarioEditor
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.model.IEditionState
@@ -156,6 +157,26 @@ class EditionRepository @Inject constructor(
         scenarioEditor.deleteEditedEvent()
     fun stopEventEdition(): Unit =
         scenarioEditor.stopEventEdition()
+
+    /** @return the image events currently in the edited scenario. */
+    fun getEditedImageEvents(): List<ImageEvent> =
+        scenarioEditor.getEditedImageEvents()
+    /** @return the trigger events currently in the edited scenario. */
+    fun getEditedTriggerEvents(): List<TriggerEvent> =
+        scenarioEditor.getEditedTriggerEvents()
+
+    /** Delete a batch of image events, and every toggle event referencing them. */
+    fun deleteImageEvents(events: Collection<ImageEvent>) =
+        scenarioEditor.deleteImageEvents(events)
+    /** Delete a batch of trigger events, and every toggle event referencing them. */
+    fun deleteTriggerEvents(events: Collection<TriggerEvent>) =
+        scenarioEditor.deleteTriggerEvents(events)
+    /** Update the enabled on start state of a batch of image events. */
+    fun setImageEventsEnabledOnStart(events: Collection<ImageEvent>, enabledOnStart: Boolean) =
+        scenarioEditor.setImageEventsEnabledOnStart(events, enabledOnStart)
+    /** Update the enabled on start state of a batch of trigger events. */
+    fun setTriggerEventsEnabledOnStart(events: Collection<TriggerEvent>, enabledOnStart: Boolean) =
+        scenarioEditor.setTriggerEventsEnabledOnStart(events, enabledOnStart)
 
 
     // --- CONDITION

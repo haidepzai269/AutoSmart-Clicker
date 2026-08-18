@@ -15,6 +15,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
+
 #include <opencv2/imgproc/imgproc_c.h>
 #include <opencv2/imgproc/imgproc.hpp>
 #include "template_matching_result.hpp"
@@ -29,6 +31,8 @@ void TemplateMatchingResult::updateResults(
 ) {
     cv::minMaxLoc(matchingResults, &minVal, &maxVal, &minLoc, &maxLoc, cv::Mat());
 
+    bestVal = std::max(bestVal, maxVal);
+
     area.x = detectionArea.x + maxLoc.x;
     area.y = detectionArea.y + maxLoc.y;
     area.width = condition.cols;
@@ -37,8 +41,9 @@ void TemplateMatchingResult::updateResults(
     centerY = area.y + ((int) (area.height / 2));
 }
 
-void TemplateMatchingResult::markResultAsDetected() {
+void TemplateMatchingResult::markResultAsDetected(double confidence) {
     detected = true;
+    acceptedVal = confidence;
 }
 
 void TemplateMatchingResult::invalidateCurrentResult(const cv::Mat& condition, cv::Mat& matchingResults) const {
@@ -55,6 +60,8 @@ void TemplateMatchingResult::reset() {
     centerY = 0;
     minVal = 0;
     maxVal = 0;
+    bestVal = 0;
+    acceptedVal = 0;
     minLoc.x = 0;
     minLoc.y = 0;
     maxLoc.x = 0;
@@ -69,8 +76,12 @@ bool TemplateMatchingResult::isDetected() const {
     return detected;
 }
 
-double TemplateMatchingResult::getResultConfidence() const {
+double TemplateMatchingResult::getCandidateConfidence() const {
     return maxVal;
+}
+
+double TemplateMatchingResult::getResultConfidence() const {
+    return detected ? acceptedVal : bestVal;
 }
 
 cv::Rect TemplateMatchingResult::getResultArea() const {

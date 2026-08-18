@@ -16,6 +16,9 @@
  */
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.action.swipe
 
+import com.buzbuz.smartautoclicker.core.domain.model.NO_RANDOM_GROUP
+import com.buzbuz.smartautoclicker.core.domain.model.action.Action
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.getRandomGroupDescription
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
@@ -35,6 +38,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.ActionTrackDropdownItem
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.GestureModeDropdownItem
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiImageCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.toUiImageCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.utils.getEventConfigPreferences
@@ -49,6 +53,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.FlowPreview
+import com.buzbuz.smartautoclicker.core.settings.SettingsRepository
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -70,6 +75,7 @@ class SwipeViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val bitmapRepository: BitmapRepository,
     private val editionRepository: EditionRepository,
+    settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     /** The action being configured by the user. */
@@ -118,6 +124,18 @@ class SwipeViewModel @Inject constructor(
 
     val trackItem: Flow<ActionTrackDropdownItem> = configuredSwipe
         .map { ActionTrackDropdownItem.fromTrackIndex(it.trackIndex) }
+
+    /** See the equivalent in ClickViewModel: predicted from the last known root answer. */
+    val gestureModeItem: Flow<GestureModeDropdownItem> = combine(
+        configuredSwipe,
+        settingsRepository.isRootInputUsableFlow,
+    ) { swipe, rootAvailable ->
+        GestureModeDropdownItem.fromMode(swipe.gestureMode, rootAvailable)
+    }
+
+    /** Only the single press mode asks the user for a duration. */
+    val isDurationVisible: Flow<Boolean> = configuredSwipe
+        .map { it.gestureMode.needsDuration }
 
     val swipeTypeItem: Flow<SwipeTypeDropdownItem> = configuredSwipe
         .map { SwipeTypeDropdownItem.fromSwipeType(it.swipeType) }
@@ -233,6 +251,32 @@ class SwipeViewModel @Inject constructor(
      * Set the name of the swipe.
      * @param name the new name.
      */
+        /**
+     * Which alternatives this Action is drawn against, and who the others are.
+     *
+     * Named rather than lettered only: "Group A" alone would make the user open every other Action of the Event to
+     * find out what it is an alternative to.
+     */
+    val randomGroupDescription: Flow<String> = configuredSwipe
+        .map { action ->
+            context.getRandomGroupDescription(
+                group = action.randomGroup,
+                otherMemberNames = (editionRepository.editionState.getEditedEventActions<Action>() ?: emptyList())
+                    .filter { other -> other.randomGroup == action.randomGroup && other.id != action.id }
+                    .map { other -> other.name ?: "" },
+                noneRes = R.string.field_action_random_group_none,
+            )
+        }
+
+    fun getRandomGroup(): Int =
+        editionRepository.editionState.getEditedAction<Swipe>()?.randomGroup ?: NO_RANDOM_GROUP
+
+    fun setRandomGroup(group: Int) {
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { action ->
+            editionRepository.updateEditedAction(action.copy(randomGroup = group))
+        }
+    }
+
     fun setName(name: String) {
         editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
             editionRepository.updateEditedAction(swipe.copy(name = "" + name))
@@ -257,6 +301,12 @@ class SwipeViewModel @Inject constructor(
     fun setSwipeDuration(durationMs: Long?) {
         editionRepository.editionState.getEditedAction<Swipe>()?.let { swipe ->
             editionRepository.updateEditedAction(swipe.copy(swipeDuration = durationMs))
+        }
+    }
+
+    fun setGestureMode(modeItem: GestureModeDropdownItem) {
+        editionRepository.editionState.getEditedAction<Swipe>()?.let { action ->
+            editionRepository.updateEditedAction(action.copy(gestureMode = modeItem.mode))
         }
     }
 

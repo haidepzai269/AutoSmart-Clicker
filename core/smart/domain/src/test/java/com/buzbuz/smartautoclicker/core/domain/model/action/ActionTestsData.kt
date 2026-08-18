@@ -22,6 +22,7 @@ import android.graphics.Point
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.database.entity.ActionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.ActionType
+import com.buzbuz.smartautoclicker.core.database.entity.GestureMode
 import com.buzbuz.smartautoclicker.core.database.entity.ClickPositionType
 import com.buzbuz.smartautoclicker.core.database.entity.CompleteActionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.EventToggleEntity
@@ -63,7 +64,7 @@ internal object ActionTestsData {
     ) = CompleteActionEntity(
         action = ActionEntity(id, eventId, priority, name, ActionType.CLICK, x = x, y = y,
             clickOnConditionId = clickOnConditionId, clickPositionType = positionType,
-            pressDuration = pressDuration, trackIndex = trackIndex),
+            pressDuration = pressDuration, trackIndex = trackIndex, gestureMode = GestureMode.SINGLE),
         intentExtras = emptyList(),
         eventsToggle = emptyList(),
     )
@@ -113,7 +114,8 @@ internal object ActionTestsData {
     ) = CompleteActionEntity(
         action = ActionEntity(id, eventId, priority, name, ActionType.SWIPE, fromX = fromX, fromY = fromY, toX = toX,
             toY = toY, swipeDuration = swipeDuration, swipeType = SwipeType.LINEAR,
-            swipeToPositionType = SwipePositionType.USER_SELECTED, trackIndex = trackIndex),
+            swipeToPositionType = SwipePositionType.USER_SELECTED, trackIndex = trackIndex,
+            gestureMode = GestureMode.SINGLE),
         intentExtras = emptyList(),
         eventsToggle = emptyList(),
     )

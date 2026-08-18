@@ -26,7 +26,19 @@ namespace smartautoclicker {
     private:
         bool detected;
         double minVal;
+        /** Score of the candidate currently being looked at. */
         double maxVal;
+        /**
+         * Best score seen during this run, candidate rejections included.
+         *
+         * Reported when nothing was detected. The search blanks out each rejected candidate and
+         * looks again, so without this the reported score was the one of the last and worst
+         * candidate examined -- a number that only ever went down, and told the user nothing about
+         * how close the condition actually came.
+         */
+        double bestVal;
+        /** Score of the candidate that was accepted, meaningful only once detected. */
+        double acceptedVal;
         cv::Point minLoc;
         cv::Point maxLoc;
         int centerX;
@@ -38,10 +50,13 @@ namespace smartautoclicker {
                 const cv::Rect& detectionArea,
                 const cv::Mat& condition,
                 cv::Mat& matchingResults);
-        void markResultAsDetected();
+        void markResultAsDetected(double confidence);
         void reset();
 
         [[nodiscard]] bool isDetected() const;
+        /** Score of the candidate currently being looked at, before it has been accepted or not. */
+        [[nodiscard]] double getCandidateConfidence() const;
+        /** What gets reported: the accepted score when detected, the best score seen otherwise. */
         [[nodiscard]] double getResultConfidence() const;
         [[nodiscard]] cv::Rect getResultArea() const;
         [[nodiscard]] int getResultAreaCenterX() const;

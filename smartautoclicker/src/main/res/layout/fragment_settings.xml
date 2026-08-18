@@ -82,6 +82,29 @@
             android:layout_marginVertical="@dimen/margin_vertical_default" />
 
         <com.google.android.material.divider.MaterialDivider
+            style="@style/AppTheme.Widget.Divider.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"/>
+
+        <include layout="@layout/include_field_switch"
+            android:id="@+id/field_root_input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="@dimen/margin_vertical_default" />
+
+        <com.google.android.material.divider.MaterialDivider
+            android:id="@+id/divider_accessibility_free"
+            style="@style/AppTheme.Widget.Divider.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"/>
+
+        <include layout="@layout/include_field_switch"
+            android:id="@+id/field_accessibility_free"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="@dimen/margin_vertical_default" />
+
+        <com.google.android.material.divider.MaterialDivider
             android:id="@+id/divider_privacy_settings"
             style="@style/AppTheme.Widget.Divider.Horizontal"
             android:layout_width="match_parent"
@@ -112,6 +135,17 @@
 
         <include layout="@layout/include_field_selector"
             android:id="@+id/field_troubleshooting"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="@dimen/margin_vertical_default"/>
+
+        <com.google.android.material.divider.MaterialDivider
+            style="@style/AppTheme.Widget.Divider.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"/>
+
+        <include layout="@layout/include_field_selector"
+            android:id="@+id/field_diagnostics"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginVertical="@dimen/margin_vertical_default"/>

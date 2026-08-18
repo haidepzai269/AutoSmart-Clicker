@@ -19,11 +19,13 @@ package com.buzbuz.smartautoclicker.core.settings.data
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 
 import com.buzbuz.smartautoclicker.core.base.PreferencesDataStore
 import com.buzbuz.smartautoclicker.core.base.di.Dispatcher
 import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.IO
 import com.buzbuz.smartautoclicker.core.base.workarounds.isImpactedByInputBlock
+import com.buzbuz.smartautoclicker.core.settings.autostop.NO_AUTO_STOP
 
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -53,6 +55,16 @@ internal class SettingsDataSource @Inject constructor(
             booleanPreferencesKey("forceEntireScreen")
         val KEY_INPUT_BLOCK_WORKAROUND: Preferences.Key<Boolean> =
             booleanPreferencesKey("inputBlockWorkaround")
+        val KEY_ROOT_INPUT: Preferences.Key<Boolean> =
+            booleanPreferencesKey("rootInputEnabled")
+        val KEY_ROOT_LAST_KNOWN: Preferences.Key<Boolean> =
+            booleanPreferencesKey("rootLastKnownAvailable")
+        val KEY_ACCESSIBILITY_FREE: Preferences.Key<Boolean> =
+            booleanPreferencesKey("accessibilityFreeMode")
+        val KEY_DEGRADATION_WARNING_DISMISSED: Preferences.Key<Boolean> =
+            booleanPreferencesKey("degradationWarningDismissed")
+        val KEY_AUTO_STOP_DURATION_MS: Preferences.Key<Long> =
+            longPreferencesKey("autoStopDurationMs")
     }
 
     private val dataStore: PreferencesDataStore =
@@ -104,4 +116,63 @@ internal class SettingsDataSource @Inject constructor(
             preferences[KEY_INPUT_BLOCK_WORKAROUND] = !(preferences[KEY_INPUT_BLOCK_WORKAROUND] ?: false)
         }
     }
+
+    /** Enabled by default: it only ever engages on a device where root is available. */
+    internal fun isRootInputEnabled(): Flow<Boolean> =
+        dataStore.data.map { preferences -> preferences[KEY_ROOT_INPUT] ?: true }
+
+    internal suspend fun toggleRootInput() =
+        dataStore.edit { preferences ->
+            preferences[KEY_ROOT_INPUT] = !(preferences[KEY_ROOT_INPUT] ?: true)
+        }
+
+    /**
+     * Whether root was available the last time the device was actually asked, null until it has
+     * been asked once.
+     *
+     * Asking is not free: it spawns su, which can sit on a manager dialog for as long as the user
+     * takes to answer it, and reading that pipe answers to neither thread interruption nor
+     * coroutine cancellation. The answer is therefore recorded here whenever something already
+     * had a reason to ask, so that a screen wanting to know can read it without asking again.
+     * Null is meaningful and must stay distinct from false: it means unknown, and callers are
+     * expected to say nothing rather than guess.
+     */
+    internal fun lastKnownRootAvailability(): Flow<Boolean?> =
+        dataStore.data.map { preferences -> preferences[KEY_ROOT_LAST_KNOWN] }
+
+    internal suspend fun setLastKnownRootAvailability(available: Boolean) =
+        dataStore.edit { preferences -> preferences[KEY_ROOT_LAST_KNOWN] = available }
+
+    /**
+     * Whether the app should run without an accessibility service at all.
+     *
+     * Off by default, and deliberately not the kind of default that can be flipped for everyone: switching it on
+     * removes the only way most devices have of pressing the screen. It is worth having because an enabled
+     * accessibility service is listed by AccessibilityManager.getEnabledAccessibilityServiceList together with its
+     * gesture capability, which any app reads with no permission, and no amount of care over the injected events hides
+     * a name sitting in that list.
+     */
+    internal fun isAccessibilityFreeModeEnabled(): Flow<Boolean> =
+        dataStore.data.map { preferences -> preferences[KEY_ACCESSIBILITY_FREE] ?: false }
+
+    internal suspend fun toggleAccessibilityFreeMode() =
+        dataStore.edit { preferences ->
+            preferences[KEY_ACCESSIBILITY_FREE] = !(preferences[KEY_ACCESSIBILITY_FREE] ?: false)
+        }
+
+    /** Whether the user asked not to be told again that a scenario will run degraded. */
+    internal fun isDegradationWarningDismissed(): Flow<Boolean> =
+        dataStore.data.map { preferences -> preferences[KEY_DEGRADATION_WARNING_DISMISSED] ?: false }
+
+    internal suspend fun setDegradationWarningDismissed() =
+        dataStore.edit { preferences -> preferences[KEY_DEGRADATION_WARNING_DISMISSED] = true }
+
+    /** How long a scenario may run before the app shuts itself down. 0 means no timer, and is the default. */
+    internal fun autoStopDurationMs(): Flow<Long> =
+        dataStore.data.map { preferences -> preferences[KEY_AUTO_STOP_DURATION_MS] ?: NO_AUTO_STOP }
+
+    internal suspend fun setAutoStopDurationMs(durationMs: Long) =
+        dataStore.edit { preferences ->
+            preferences[KEY_AUTO_STOP_DURATION_MS] = durationMs.coerceAtLeast(NO_AUTO_STOP)
+        }
 }

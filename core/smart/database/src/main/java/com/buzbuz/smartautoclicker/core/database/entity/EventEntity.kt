@@ -74,6 +74,27 @@ data class EventEntity(
     @ColumnInfo(name = "enabled_on_start", defaultValue="1") var enabledOnStart: Boolean = true,
     @ColumnInfo(name = "type") val type: EventType,
     @ColumnInfo(name = "keep_detecting") val keepDetecting: Boolean? = null,
+    /**
+     * Only for [EventType.IMAGE_EVENT]. If true, the event runs outside the ordered
+     * event loop, injecting for as long as its conditions hold instead of once per
+     * pass. Such an event never breaks the loop and never keeps it detecting.
+     */
+    @ColumnInfo(name = "background_lane", defaultValue = "0") val backgroundLane: Boolean = false,
+    /**
+     * Wait a human amount of time between seeing this event's conditions appear and acting on them.
+     *
+     * Off by default, and per event on purpose: the delay costs nothing on a menu button, which is where an
+     * inhumanly fast tap shows most, and costs a missed play on anything the game times.
+     */
+    @ColumnInfo(name = "human_reaction", defaultValue = "0") val humanReaction: Boolean = false,
+    /**
+     * Which set of interchangeable events this one belongs to, or 0 for none.
+     *
+     * Events sharing a non zero group are alternatives for the same situation: exactly one of them acts while their
+     * conditions hold. Before this existed the only way to have two ways of answering the same screen was to write
+     * both events and switch one off by hand, which is a choice made once rather than a choice made each time.
+     */
+    @ColumnInfo(name = "random_group", defaultValue = "0") val randomGroup: Int = 0,
 ) : EntityWithId
 
 /**

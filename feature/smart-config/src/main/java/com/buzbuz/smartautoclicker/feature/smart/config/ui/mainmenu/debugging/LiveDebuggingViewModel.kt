@@ -26,6 +26,8 @@ import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveEventOccurrence
+import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.ImageConditionResultUiState
+import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.mapping.toConditionResultsUiState
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.usecase.GetDebugLiveDetectionResultUseCase
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.action.getIconRes
 import com.buzbuz.smartautoclicker.feature.smart.config.R
@@ -53,10 +55,34 @@ class LiveDebuggingViewModel @Inject constructor(
         .combine(isDebugging) { results, isDebugging -> if (isDebugging) results else null }
         .map { result -> result?.toLastPositiveDebugInfo(context) }
 
+    /**
+     * Every Event that matched recently, newest first.
+     *
+     * [debugLastPositive] can only describe one, so Events matching on the same pass
+     * hide each other and the panel shows whichever was processed last.
+     */
+    /**
+     * Where the conditions of the last matching Event were found on screen.
+     *
+     * Drawn over the screen rather than listed in the panel: reading a rectangle out
+     * of a table and finding it on a moving game is not something anyone does mid
+     * play, and seeing the box light up where the match happened is the whole point.
+     */
+    val debugConditionResults: Flow<List<ImageConditionResultUiState>> = debugDetectionResultUseCase
+        .invoke(minDisplayDuration = POSITIVE_VALUE_DISPLAY_TIMEOUT_MS)
+        .combine(isDebugging) { results, isDebugging -> if (isDebugging) results else null }
+        .map { result ->
+            (result as? DebugLiveEventOccurrence.Image)?.toConditionResultsUiState() ?: emptyList()
+        }
+
+    val debugRecentEvents: Flow<List<LiveDebuggingUiState>> = debuggingRepository.recentEventsFulfilled
+        .combine(isDebugging) { results, isDebugging -> if (isDebugging) results else emptyList() }
+        .map { results -> results.map { result -> result.toLastPositiveDebugInfo(context) } }
 }
 
 private fun DebugLiveEventOccurrence.toLastPositiveDebugInfo(context: Context): LiveDebuggingUiState =
     LiveDebuggingUiState(
+        eventId = event.id.databaseId,
         eventIcon = event.getDebugIcon(),
         eventName = event.name,
         eventFulfilledCount = fulfilledCount.toString(),
@@ -81,5 +107,10 @@ private fun Event.getDebugIcon(): Int =
 private fun Context.getDurationText(durationMs: Long): String =
     "$durationMs${getString(R.string.dropdown_label_time_unit_ms)}"
 
-/** Delay before removing the last positive result display in debug. */
-private val POSITIVE_VALUE_DISPLAY_TIMEOUT_MS = 1500.milliseconds
+/**
+ * Delay before removing the last positive result display in debug.
+ *
+ * Short on purpose: the panel is read while watching the screen it describes, and
+ * a value held for over a second describes something that already happened.
+ */
+private val POSITIVE_VALUE_DISPLAY_TIMEOUT_MS = 300.milliseconds

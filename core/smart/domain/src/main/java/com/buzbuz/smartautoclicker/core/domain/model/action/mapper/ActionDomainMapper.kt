@@ -20,6 +20,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
+import com.buzbuz.smartautoclicker.core.domain.model.action.toDomainGestureMode
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
 import com.buzbuz.smartautoclicker.core.domain.model.action.RandomZone
 import com.buzbuz.smartautoclicker.core.domain.model.action.SetText
@@ -47,7 +48,7 @@ private fun CompleteActionEntity.toDomainClick(cleanIds: Boolean = false) = Clic
     eventId = Identifier(id = action.eventId, asTemporary = cleanIds),
     name = action.name,
     priority = action.priority,
-    pressDuration = action.pressDuration!!,
+    pressDuration = action.pressDuration,
     positionType = action.clickPositionType!!.toDomain(),
     position = getPositionIfValid(action.x, action.y),
     clickOnConditionId = action.clickOnConditionId?.let { Identifier(id = it, asTemporary = cleanIds) },
@@ -62,6 +63,8 @@ private fun CompleteActionEntity.toDomainClick(cleanIds: Boolean = false) = Clic
         action.clickZoneRight, action.clickZoneBottom, action.clickZoneVertices,
     ),
     trackIndex = action.trackIndex ?: DEFAULT_TRACK_INDEX,
+    gestureMode = action.gestureMode.toDomainGestureMode(),
+    randomGroup = action.randomGroup
 )
 
 private fun CompleteActionEntity.toDomainSwipe(cleanIds: Boolean = false) = Swipe(
@@ -69,7 +72,7 @@ private fun CompleteActionEntity.toDomainSwipe(cleanIds: Boolean = false) = Swip
     eventId = Identifier(id = action.eventId, asTemporary = cleanIds),
     name = action.name,
     priority = action.priority,
-    swipeDuration = action.swipeDuration!!,
+    swipeDuration = action.swipeDuration,
     from = getPositionIfValid(action.fromX, action.fromY),
     to = getPositionIfValid(action.toX, action.toY),
     swipeType = action.swipeType?.toDomainSwipeType() ?: Swipe.SwipeType.LINEAR,
@@ -84,6 +87,8 @@ private fun CompleteActionEntity.toDomainSwipe(cleanIds: Boolean = false) = Swip
         action.swipeToZoneRight, action.swipeToZoneBottom, action.swipeToZoneVertices,
     ),
     trackIndex = action.trackIndex ?: DEFAULT_TRACK_INDEX,
+    gestureMode = action.gestureMode.toDomainGestureMode(),
+    randomGroup = action.randomGroup
 )
 
 private fun CompleteActionEntity.toDomainPause(cleanIds: Boolean = false) = Pause(
@@ -92,6 +97,7 @@ private fun CompleteActionEntity.toDomainPause(cleanIds: Boolean = false) = Paus
     name = action.name,
     priority = action.priority,
     pauseDuration = action.pauseDuration!!,
+    randomGroup = action.randomGroup
 )
 
 private fun CompleteActionEntity.toDomainIntent(cleanIds: Boolean = false) = Intent(

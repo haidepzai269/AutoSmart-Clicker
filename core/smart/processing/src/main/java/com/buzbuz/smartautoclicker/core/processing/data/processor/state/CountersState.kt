@@ -16,6 +16,8 @@
  */
 package com.buzbuz.smartautoclicker.core.processing.data.processor.state
 
+import java.util.concurrent.ConcurrentHashMap
+
 import com.buzbuz.smartautoclicker.core.domain.ext.getAllCounterNames
 import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
@@ -34,7 +36,12 @@ internal class CountersState(
 ) : ICountersState {
 
     /** Parse the whole event list to get all the counters names. */
-    private val counterMap: MutableMap<String, Int> = mutableMapOf<String, Int>().apply {
+    /*
+     * Concurrent for the same reason as the enabled events map: a Change Counter action running on a background
+     * lane writes it while the ordered loop reads it, and a lost increment silently changes what a counter
+     * condition decides.
+     */
+    private val counterMap: MutableMap<String, Int> = ConcurrentHashMap<String, Int>().apply {
         (imageEvents + triggerEvent).getAllCounterNames().forEach { counterName ->
             put(counterName, 0)
         }

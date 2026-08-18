@@ -17,6 +17,7 @@
 package com.buzbuz.smartautoclicker.localservice
 
 import android.app.Notification
+import android.util.Log
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
@@ -30,6 +31,7 @@ import com.buzbuz.smartautoclicker.core.dumb.engine.DumbEngine
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
 import com.buzbuz.smartautoclicker.core.settings.SettingsRepository
+import com.buzbuz.smartautoclicker.core.settings.autostop.AutoStopTimer
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.MainMenu
 import com.buzbuz.smartautoclicker.feature.dumb.config.ui.DumbMainMenu
@@ -43,7 +45,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -54,6 +59,7 @@ class LocalService(
     private val overlayManager: OverlayManager,
     private val appComponentsProvider: AppComponentsProvider,
     private val settingsRepository: SettingsRepository,
+    private val autoStopTimer: AutoStopTimer,
     private val smartProcessingRepository: SmartProcessingRepository,
     private val dumbEngine: DumbEngine,
     private val revenueRepository: IRevenueRepository,
@@ -95,8 +101,16 @@ class LocalService(
         combine(dumbEngine.isRunning, smartProcessingRepository.detectionState) { dumbIsRunning, smartState ->
             dumbIsRunning || smartState == DetectionState.DETECTING
         }.onEach { isRunning ->
+            // The user asked for "run for 30 minutes", not "close in 30 minutes": a paused scenario holds the count.
+            autoStopTimer.setRunning(isRunning)
             notificationController.updateNotification(context, isRunning, !overlayManager.isStackHidden())
         }.launchIn(serviceScope)
+
+        // The timer only ever reports that time is up. Shutting down stays on the single path below, the one that
+        // releases the held contacts and closes the overlays in the order that took a week to get right.
+        autoStopTimer.expired
+            .onEach { stop() }
+            .launchIn(serviceScope)
 
         overlayManager.onVisibilityChangedListener = {
             notificationController.updateNotification(
@@ -113,6 +127,7 @@ class LocalService(
         onStart(dumbScenario.id.databaseId, false, null)
 
         startJob = serviceScope.launch {
+            autoStopTimer.armFromSettings()
             delay(500)
 
             dumbEngine.init(dumbScenario)
@@ -154,6 +169,8 @@ class LocalService(
         )
 
         startJob = serviceScope.launch {
+            autoStopTimer.armFromSettings()
+
             val mainMenu = MainMenu { stop() }
 
             smartProcessingRepository.apply {
@@ -173,12 +190,34 @@ class LocalService(
         }
     }
 
+    /**
+     * The shutdown in flight, so whoever tears the service down can wait for it rather than cancel it.
+     *
+     * [release] used to cancel the scope on the line after [stop], which killed the teardown before its first
+     * statement: the overlay windows stayed on screen with nothing behind them, the screen capture and its wake lock
+     * were never released, and the processing loop went on running.
+     */
+    private var stopJob: Job? = null
+
     override fun stop() {
         if (!isStarted) return
         state = LocalServiceState(isStarted = false, isSmartLoaded = false)
+        // Before anything else: a timer surviving the shutdown would fire into a dead service.
+        autoStopTimer.disarm()
 
-        serviceScope.launch {
-            startJob?.join()
+        stopJob = serviceScope.launch {
+            /*
+             * Bounded, and cancelled rather than waited on past that.
+             *
+             * This is the only unbounded join left on a path the user triggers, and the start it waits for reads
+             * from disk. A stop that never gets past this line disables every stop affordance in the app at once --
+             * the overlay button, the notification, the tile and the timer all funnel here, and the flag above has
+             * already been latched.
+             */
+            withTimeoutOrNull(START_JOIN_TIMEOUT_MS) { startJob?.join() } ?: run {
+                Log.w(TAG, "Scenario start did not finish in time, cancelling it to proceed with the stop")
+                startJob?.cancelAndJoin()
+            }
             startJob = null
 
             dumbEngine.release()
@@ -191,6 +230,15 @@ class LocalService(
     }
 
     override fun release() {
+        /*
+         * Whatever stop() started has to finish before the scope goes away. Cancelling first meant the teardown was
+         * never executed at all on an unbind -- which is what happens when the user switches the accessibility
+         * service off, i.e. exactly when everything must be released.
+         */
+        runBlocking {
+            withTimeoutOrNull(RELEASE_TIMEOUT_MS) { stopJob?.join() }
+        }
+        stopJob = null
         serviceScope.cancel()
     }
 
@@ -250,6 +298,13 @@ class LocalService(
         overlayManager.restoreVisibility()
     }
 }
+
+/** How long a stop waits for a start still in flight before cancelling it. */
+private const val START_JOIN_TIMEOUT_MS = 4_000L
+/** How long the service waits for its own teardown before letting the scope go. */
+private const val RELEASE_TIMEOUT_MS = 4_000L
+
+private const val TAG = "LocalService"
 
 private data class LocalServiceState(
     val isStarted: Boolean,

@@ -23,11 +23,26 @@
     android:layout_width="match_parent"
     android:layout_height="@dimen/item_height_big">
 
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/checkbox_selection"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/btn_reorder"
+        android:clickable="false"
+        android:focusable="false"
+        android:duplicateParentState="true"
+        android:contentDescription="@string/content_desc_event_selection"
+        android:visibility="gone"
+        tools:visibility="visible"/>
+
     <ImageButton
         android:id="@+id/btn_reorder"
         android:layout_width="@dimen/image_button_size"
         android:layout_height="@dimen/image_button_size"
-        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintStart_toEndOf="@id/checkbox_selection"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@id/text_name"
@@ -45,11 +60,29 @@
         android:layout_marginStart="@dimen/margin_horizontal_default"
         app:layout_constraintStart_toEndOf="@id/btn_reorder"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/text_random_group"
         android:textSize="@dimen/text_size_list_item_text_big"
         android:textStyle="bold"
         android:singleLine="true"
         tools:text="@string/default_event_name"/>
+
+    <!--
+        The grouping is a property of a set of Events, so the only place it can be read as one is the list. Left to
+        the Event dialog alone it would take one dialog per Event to answer "which of these are alternatives".
+    -->
+    <TextView
+        android:id="@+id/text_random_group"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/margin_horizontal_small"
+        android:layout_marginEnd="@dimen/margin_horizontal_default"
+        app:layout_constraintTop_toTopOf="@id/text_name"
+        app:layout_constraintBottom_toBottomOf="@id/text_name"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:singleLine="true"
+        android:visibility="gone"
+        tools:visibility="visible"
+        tools:text="🎲 A"/>
 
     <LinearLayout
         android:id="@+id/layout_enabled"

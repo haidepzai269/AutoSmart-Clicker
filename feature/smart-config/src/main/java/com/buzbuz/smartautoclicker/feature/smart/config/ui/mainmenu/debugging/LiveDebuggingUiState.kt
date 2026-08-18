@@ -22,6 +22,7 @@ import androidx.annotation.DrawableRes
  * State of the live debugging view on the main menu.
  * This shows the state of the last/currently executed event in the scenario.
  *
+ * @param eventId identifies the Event, so a row keeps its place as the list updates.
  * @param eventIcon resource of the icon indicating the type of Event.
  * @param eventName the name of the event.
  * @param eventFulfilledCount the number of times the event has been fulfilled.
@@ -29,6 +30,7 @@ import androidx.annotation.DrawableRes
  * @param actions the list of icons for the actions being executed.
  */
 data class LiveDebuggingUiState(
+    val eventId: Long,
     @field:DrawableRes val eventIcon: Int,
     val eventName: String,
     val eventFulfilledCount: String,

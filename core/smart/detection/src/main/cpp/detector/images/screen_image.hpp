@@ -15,7 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-
 #ifndef KLICK_R_SCREEN_IMAGE_HPP
 #define KLICK_R_SCREEN_IMAGE_HPP
 
@@ -29,9 +28,16 @@ namespace smartautoclicker {
         static cv::Mat cropMat(const cv::Mat& mat, const cv::Rect& roi);
 
     public:
-        void processNewData(std::unique_ptr<cv::Mat> newData, const char* metricsTag);
+        /**
+         * @param metricsTag kept for source compatibility with the call chain coming from Java.
+         *                   It used to feed the build identity check in correction.hpp; see that
+         *                   file for why it no longer decides anything.
+         * @return true when the frame was taken in, false when it was refused and the previous one
+         *         is still the current one.
+         */
+        bool processNewData(std::unique_ptr<cv::Mat> newData, const char* metricsTag);
 
-        [[nodiscard]] cv::Mat cropColor(const cv::Rect& roi) const;
+        [[nodiscard]] cv::Mat cropMatch(const cv::Rect& roi) const;
         [[nodiscard]] cv::Mat cropGray(const cv::Rect& roi) const;
     };
 }

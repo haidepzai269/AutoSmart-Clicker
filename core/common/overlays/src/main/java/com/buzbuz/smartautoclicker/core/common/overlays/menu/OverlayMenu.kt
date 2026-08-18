@@ -50,6 +50,7 @@ import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.comm
 import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.common.OverlayMenuMoveTouchEventHandler
 import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.common.OverlayMenuPositionDataSource
 import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.common.OverlayMenuResizeController
+import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.common.SplitTouchSafeContainer
 
 import dagger.hilt.EntryPoints
 import java.io.PrintWriter
@@ -88,11 +89,16 @@ abstract class OverlayMenu(
     private val baseLayoutParams: WindowManager.LayoutParams = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.WRAP_CONTENT,
-        OverlayManager.OVERLAY_WINDOW_TYPE,
+        OverlayManager.overlayWindowType,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                // Without this, whichever window took the first contact keeps every later one: while a scenario
+                // holds a contact, the user's press on Stop never arrives and the app looks frozen. Android only
+                // splits when EVERY window taking part in the gesture carries the flag, so it has to be on this
+                // one and on the fullscreen overlay both -- one missing and neither gets it.
+                WindowManager.LayoutParams.FLAG_SPLIT_TOUCH,
         PixelFormat.TRANSLUCENT,
     ).apply {
         disableMoveAnimations()
@@ -114,6 +120,12 @@ abstract class OverlayMenu(
 
     /** The root view of the menu overlay. Retrieved from [onCreateMenu] implementation. */
     private lateinit var menuLayout: ViewGroup
+    /**
+     * What the window actually holds: [menuLayout] inside a guard that survives the
+     * pointer streams a split touch window receives. Everything else keeps working
+     * against [menuLayout], which is still the view the implementation built.
+     */
+    private lateinit var menuWindowView: ViewGroup
     /** The view displaying the background of the overlay. */
     private lateinit var menuBackground: ViewGroup
     /** The view containing the buttons as direct children. */
@@ -192,6 +204,7 @@ abstract class OverlayMenu(
 
         // First, call implementation methods to check what we should display
         menuLayout = onCreateMenu(context.getSystemService(LayoutInflater::class.java))
+        menuWindowView = SplitTouchSafeContainer.wrapOrSelf(menuLayout)
         screenOverlayView = onCreateOverlayView()
         overlayLayoutParams = onCreateOverlayViewLayoutParams()
 
@@ -229,7 +242,7 @@ abstract class OverlayMenu(
 
         // Add the menu view to the window manager, but hidden
         if (animateOverlayView()) menuBackground.visibility = View.GONE
-        if (!windowManager.safeAddView(menuLayout, menuLayoutParams)) {
+        if (!windowManager.safeAddView(menuWindowView, menuLayoutParams)) {
             finish()
             return
         }
@@ -335,7 +348,7 @@ abstract class OverlayMenu(
         positionDataSource.removeOnLockedPositionChangedListener(onLockedPositionChangedListener)
         saveMenuPosition(displayConfigManager.displayConfig.orientation)
 
-        windowManager.removeView(menuLayout)
+        windowManager.removeView(menuWindowView)
         screenOverlayView?.let { windowManager.removeView(it) }
         screenOverlayView = null
 
@@ -356,7 +369,7 @@ abstract class OverlayMenu(
         loadMenuPosition(displayConfigManager.displayConfig.orientation)
 
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            windowManager.safeUpdateViewLayout(menuLayout, menuLayoutParams)
+            windowManager.safeUpdateViewLayout(menuWindowView, menuLayoutParams)
 
             val overlayView = screenOverlayView ?: return
             if (recreateOverlayViewOnRotation) {
@@ -390,7 +403,7 @@ abstract class OverlayMenu(
 
         windowManager.apply {
             removeView(oldOverlayView)
-            removeView(menuLayout)
+            removeView(menuWindowView)
             screenOverlayView?.let { overlayView ->
                 if (!safeAddView(overlayView, overlayLayoutParams)) {
                     finish()
@@ -398,7 +411,10 @@ abstract class OverlayMenu(
                 }
             }
 
-            if (!safeAddView(menuLayout, menuLayoutParams)) {
+            // The window holds the guard, not the menu inside it: adding the inner view
+            // back would both leave it parented to the guard it never left, and drop the
+            // split touch protection for the rest of the session.
+            if (!safeAddView(menuWindowView, menuLayoutParams)) {
                 finish()
                 return
             }
@@ -487,7 +503,7 @@ abstract class OverlayMenu(
 
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             Log.d(TAG, "Updating menu window size: ${size.width}/${size.height}")
-            windowManager.safeUpdateViewLayout(menuLayout, menuLayoutParams)
+            windowManager.safeUpdateViewLayout(menuWindowView, menuLayoutParams)
         }
     }
 
@@ -537,37 +553,52 @@ abstract class OverlayMenu(
     private fun onMoveTouched(event: MotionEvent) : Boolean {
         if (resizeController.isAnimating) return false
 
-        return moveTouchEventHandler.onTouchEvent(menuLayout, event)
+        return moveTouchEventHandler.onTouchEvent(
+            feedbackView = menuLayout,
+            menuPosition = Point(menuLayoutParams.x, menuLayoutParams.y),
+            event = event,
+        )
     }
 
 
     /** Safe setter for the position of the overlay menu ensuring it will not be displayed outside the screen. */
     private fun updateMenuPosition(position: Point) {
         val displaySize = displayConfigManager.displayConfig.sizePx
-        if (displaySize.x < menuLayout.width || displaySize.y < menuLayout.height) return
 
-        menuLayoutParams.x = position.x.coerceIn(0, displaySize.x - menuLayout.width)
-        menuLayoutParams.y = position.y.coerceIn(0, displaySize.y - menuLayout.height)
+        // A menu can be larger than the display: many buttons on a short screen, typically in
+        // landscape. Pin it to the top left corner in that case instead of leaving the position
+        // untouched, which used to let the menu keep a saved position placing its last buttons
+        // outside of the screen, out of reach.
+        val maxX = (displaySize.x - menuLayout.width).coerceAtLeast(0)
+        val maxY = (displaySize.y - menuLayout.height).coerceAtLeast(0)
+
+        menuLayoutParams.x = position.x.coerceIn(0, maxX)
+        menuLayoutParams.y = position.y.coerceIn(0, maxY)
 
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) {
             Log.d(TAG, "Updating menu window position: ${menuLayoutParams.x}/${menuLayoutParams.y}")
-            windowManager.safeUpdateViewLayout(menuLayout, menuLayoutParams)
+            windowManager.safeUpdateViewLayout(menuWindowView, menuLayoutParams)
         }
     }
 
     private fun loadMenuPosition(orientation: Int) {
         val savedPosition = positionDataSource.loadMenuPosition(orientation)
-        if (savedPosition != null && savedPosition.x != 0 && savedPosition.y != 0) {
-            updateMenuPosition(savedPosition)
-        } else {
-            menuLayout.doWhenMeasured {
-                updateMenuPosition(
-                    Point(
-                        (displayConfigManager.displayConfig.sizePx.x - menuLayout.width) / 2,
-                        (displayConfigManager.displayConfig.sizePx.y / 2) - menuLayout.height,
-                    )
+
+        /*
+         * Both branches wait for the measurement, the saved one included. Applying a
+         * saved position before then clamps it against a height of zero, so a menu
+         * saved near the bottom edge is allowed to keep a position that puts almost
+         * all of it below the screen -- and its buttons out of reach for good, since
+         * the same position is reloaded on every open.
+         */
+        menuLayout.doWhenMeasured {
+            updateMenuPosition(
+                if (savedPosition != null && savedPosition.x != 0 && savedPosition.y != 0) savedPosition
+                else Point(
+                    (displayConfigManager.displayConfig.sizePx.x - menuLayout.width) / 2,
+                    (displayConfigManager.displayConfig.sizePx.y / 2) - menuLayout.height,
                 )
-            }
+            )
         }
     }
 

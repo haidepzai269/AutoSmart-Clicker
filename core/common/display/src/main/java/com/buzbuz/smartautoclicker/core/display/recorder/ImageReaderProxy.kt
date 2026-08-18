@@ -59,14 +59,28 @@ internal class ImageReaderProxy @Inject constructor(
         copyImageRow = null
     }
 
+    /**
+     * Whether the last [getLastFrame] handed back a newly captured screen rather than the previous one again.
+     *
+     * The reader answers null when nothing new has been posted, and this class returns the previous bitmap in that
+     * case -- deliberately, so callers always have something to work with. The consequence is that a caller cannot
+     * tell one from the other, and the detection loop has been re-running a full pass over screens it had already
+     * looked at. This is how it can.
+     */
+    var lastFrameWasFresh: Boolean = false
+        private set
+
     fun getLastFrame(): Bitmap? {
         val reader = imageReader ?: run {
             Log.e(TAG, "Can't get last frame, ImageReader is null")
             return null
         }
 
-        return reader.acquireLatestImage()
-            ?.use { image -> image.toBitmap().also { lastFrame = it } }
+        val image = reader.acquireLatestImage()
+        lastFrameWasFresh = image != null
+
+        return image
+            ?.use { acquired -> acquired.toBitmap().also { lastFrame = it } }
             ?: lastFrame
     }
 

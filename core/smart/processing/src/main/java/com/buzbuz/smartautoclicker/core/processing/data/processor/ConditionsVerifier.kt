@@ -18,6 +18,7 @@ package com.buzbuz.smartautoclicker.core.processing.data.processor
 
 import android.graphics.Bitmap
 
+import com.buzbuz.smartautoclicker.core.detection.COLOR_TOLERANCE_DISABLED
 import com.buzbuz.smartautoclicker.core.detection.ImageDetector
 import com.buzbuz.smartautoclicker.core.domain.model.AND
 import com.buzbuz.smartautoclicker.core.domain.model.ConditionOperator
@@ -146,11 +147,17 @@ internal class ConditionsVerifier(
 
         val result = bitmap?.let { conditionBitmap ->
             val detectionResult = imageDetector.detectCondition(
+                // Same key the results are stored under just above, so conditions that are told
+                // apart there cannot be confused for one another here either.
+                conditionId = condition.getValidId(),
                 conditionBitmap = conditionBitmap,
                 conditionWidth = scaledConditionArea.imageArea.width(),
                 conditionHeight = scaledConditionArea.imageArea.height(),
                 detectionArea = scaledConditionArea.detectionArea,
                 threshold = condition.threshold,
+                // Unset means the colours were never part of what this condition asks, and the
+                // detector has to be told so explicitly -- there is no "no answer" on that side.
+                colorTolerance = condition.colorTolerance ?: COLOR_TOLERANCE_DISABLED,
             )
 
             ProcessedConditionResult.Image(

@@ -179,6 +179,38 @@
     <string name="field_event_keep_detecting_desc_enabled">When this Event is triggered, continue the execution from the next event on the list</string>
     <string name="field_event_keep_detecting_desc_disabled">When this Event is triggered, restart the execution from the first event on the list</string>
 
+    <string name="field_event_human_reaction_title">Human reaction</string>
+    <string name="field_event_human_reaction_desc_disabled">Acts on the frame the conditions appear.</string>
+    <string name="field_event_human_reaction_desc_enabled">Waits the time a person would take before acting, and skips the action if the conditions are gone by then. Free on menu buttons, costly on anything the game times.</string>
+
+    <string name="field_random_group_title">Random group</string>
+    <string name="field_random_group_alone">Group %1$s — put another one in the same group and one of them will be drawn each time.</string>
+    <string name="field_random_group_with">Group %1$s — one of these is drawn each time: %2$s</string>
+    <string name="field_random_group_item_none">No group</string>
+    <string name="field_random_group_item">Group %1$s</string>
+    <string name="field_random_group_item_current">✓  %1$s</string>
+    <string name="item_random_group_badge">🎲 %1$s</string>
+
+    <string name="field_event_random_group_none">Runs every time its conditions are met.</string>
+    <string name="field_action_random_group_none">Runs every time this Event runs.</string>
+
+    <string name="field_event_background_lane_title">Run in background</string>
+    <string name="field_event_background_lane_desc_enabled">This Event runs on its own, for as long as its conditions hold, without waiting for its turn in the list</string>
+    <string name="field_event_background_lane_desc_disabled">This Event runs in turn, once per pass through the list</string>
+    <string name="field_event_background_lane_invalid_actions">An Event running in the background can only click, swipe and pause. Remove the other Actions first.</string>
+
+    <string name="dropdown_gesture_mode_label">Mode</string>
+    <string name="dropdown_gesture_mode_single">Once</string>
+    <string name="dropdown_gesture_mode_spam">Spam</string>
+    <string name="dropdown_gesture_mode_hold">Hold</string>
+    <string name="dropdown_gesture_mode_needs_background">Only runs when the Event is set to "Run in background"</string>
+    <string name="dropdown_gesture_mode_needs_root">Needs native touch injection, which is off or unavailable on this device. It will tap once instead of holding.</string>
+
+    <plurals name="message_degraded_actions">
+        <item quantity="one">%1$d action in this scenario is set to Hold, which needs native touch injection. It is off or unavailable here, so that action will tap once instead of holding.</item>
+        <item quantity="other">%1$d actions in this scenario are set to Hold, which need native touch injection. It is off or unavailable here, so they will tap once instead of holding.</item>
+    </plurals>
+
     <string name="field_operator_title">Operator</string>
     <string name="field_operator_desc_or">Only one condition must be fulfilled to trigger the actions</string>
     <string name="field_operator_desc_and">All conditions must be fulfilled to trigger the actions</string>
@@ -207,6 +239,14 @@
     <string name="field_select_detection_area_desc">In [%1$d, %2$d, %3$d, %4$d]</string>
 
     <string name="field_title_condition_threshold">Tolerated difference</string>
+
+    <string name="field_color_gate_title">Tell colours apart</string>
+    <string name="field_color_gate_desc_off">The same shape in another colour is detected too</string>
+    <string name="field_color_gate_desc_on">Only this colour counts as a match</string>
+    <string name="field_title_condition_color_tolerance">Tolerated colour gap</string>
+    <string name="field_color_gate_swatch_label">Locked colour: %1$s</string>
+    <string name="field_color_gate_swatch_unknown">Locked colour: reading the image…</string>
+    <string name="content_desc_color_gate_swatch">Colour locked for this condition</string>
 
 
     <!-- Dialog Condition Counter Reached ========================================================================== -->
@@ -457,6 +497,7 @@
     <string name="warning_dialog_message_event_delete_associated_action">This event have one or more actions referencing it. Deleting this event will delete the associated actions as well.\nAre you sure ?</string>
     <string name="warning_dialog_message_condition_delete_associated_action">This condition have one or more actions referencing it. Deleting this condition will delete the associated actions as well.\nAre you sure ?</string>
     <string name="warning_dialog_message_close_without_saving">You have unsaved modifications, do you want to discard them?</string>
+    <string name="warning_dialog_message_events_delete">%1$d events will be removed, as well as every toggle event action referencing them.\nThis is not applied until you save the scenario.\nAre you sure ?</string>
 
 
     <string name="error_dialog_message_scenario_saving">Your scenario can\'t be saved due to an internal error.\nDo you want to modify it or cancel all your modifications ?</string>
@@ -476,10 +517,34 @@
     <string name="dropdown_wizard_track_label">Track %1$d action</string>
 
 
+    <!-- Auto stop timer ============================================================================================ -->
+
+    <string name="dialog_title_auto_stop">Close the app after</string>
+    <string name="dialog_title_auto_stop_running">Closing in %1$s</string>
+    <string name="dialog_button_auto_stop_add_time">+15 min</string>
+    <string name="message_auto_stop_remaining">Time left: %1$s</string>
+    <string name="item_auto_stop_off">Off</string>
+    <string name="item_auto_stop_minutes">%1$d minutes</string>
+    <string name="item_auto_stop_hours">%1$d hours</string>
+
+
+    <!-- Event list multi selection ================================================================================= -->
+
+    <string name="item_title_event_selection_start">Select</string>
+    <string name="message_event_selection_count">%1$d selected</string>
+    <string name="message_event_selection_none">Select events</string>
+
+
     <!-- Content description ======================================================================================= -->
     <!--They are use as accessibility texts for visually impaired people. They will not be displayed but spoken. -->
 
     <string name="content_desc_event_state">The state of the event</string>
+    <string name="content_desc_auto_stop_timer">Close the app after a delay</string>
+    <string name="content_desc_event_selection">Select this event</string>
+    <string name="content_desc_event_selection_cancel">Leave the selection mode</string>
+    <string name="content_desc_event_selection_all">Select or unselect every event</string>
+    <string name="content_desc_event_selection_toggle_enabled">Enable or disable the selected events</string>
+    <string name="content_desc_event_selection_delete">Delete the selected events</string>
     <string name="content_desc_conditions_count">The number of conditions in this event</string>
     <string name="content_desc_actions_count">The number of actions in this event</string>
     <string name="content_desc_image_condition">The image to be detected</string>

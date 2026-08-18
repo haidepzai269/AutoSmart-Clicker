@@ -142,6 +142,94 @@
 
             </com.google.android.material.card.MaterialCardView>
 
+            <!--
+                The colour gate, in its own card and behind a switch.
+
+                Its own card because it answers a different question from the one above it: that
+                slider says how closely the shape has to agree, this says whether the colours are
+                looked at at all. Behind a switch because off is the default and has to stay the
+                default. Every condition captured before this existed was tuned against a matcher
+                that ignores colour.
+            -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/AppTheme.Widget.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/margin_horizontal_default"
+                android:layout_marginBottom="@dimen/margin_vertical_large">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="@dimen/margin_horizontal_default"
+                    android:layout_marginVertical="@dimen/margin_vertical_large"
+                    android:orientation="vertical">
+
+                    <include layout="@layout/include_field_switch"
+                        android:id="@+id/field_color_gate"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+
+                    <!--
+                        Everything below is gone, not greyed out, while the gate is off: a disabled
+                        slider still reads as a setting that applies, and this one does not.
+                    -->
+                    <LinearLayout
+                        android:id="@+id/layout_color_tolerance"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                        <com.google.android.material.divider.MaterialDivider
+                            style="@style/AppTheme.Widget.Divider.Horizontal"
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"/>
+
+                        <!--
+                            What colour got locked, shown rather than described. The value is read
+                            back from the captured image, so the user can see straight away whether
+                            the crop caught the thing they meant or half the background with it.
+                        -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/margin_vertical_large"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <View
+                                android:id="@+id/view_color_swatch"
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:background="@drawable/bg_color_swatch"
+                                android:contentDescription="@string/content_desc_color_gate_swatch"/>
+
+                            <TextView
+                                android:id="@+id/text_color_swatch"
+                                style="@style/AppTheme.Field.SubText"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:layout_marginStart="@dimen/margin_horizontal_default"
+                                tools:text="Locked colour: #F2F4F7"/>
+
+                        </LinearLayout>
+
+                        <include layout="@layout/include_field_slider"
+                            android:id="@+id/field_slider_color_tolerance"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/margin_vertical_large"
+                            android:layout_marginBottom="@dimen/margin_vertical_small"/>
+
+                    </LinearLayout>
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
         </LinearLayout>
 
     </androidx.core.widget.NestedScrollView>

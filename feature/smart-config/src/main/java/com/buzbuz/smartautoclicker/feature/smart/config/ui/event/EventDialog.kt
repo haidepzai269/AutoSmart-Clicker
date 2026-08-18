@@ -48,10 +48,12 @@ import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setText
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setTitle
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setupDescriptions
 import com.buzbuz.smartautoclicker.feature.smart.config.R
+import com.buzbuz.smartautoclicker.feature.smart.config.utils.ALPHA_DISABLED_ITEM
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogEventConfigBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.brief.SmartActionsBriefMenu
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.brief.SmartActionsLegacyDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showRandomGroupDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showCloseWithoutSavingDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showDeleteEventWithAssociatedActionsDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiImageCondition
@@ -140,6 +142,37 @@ class EventDialog(
                 )
             )
             setOnClickListener(viewModel::toggleKeepDetectingState)
+        }
+
+        fieldBackgroundLane.apply {
+            setTitle(context.resources.getString(R.string.field_event_background_lane_title))
+            setupDescriptions(
+                listOf(
+                    context.getString(R.string.field_event_background_lane_desc_disabled),
+                    context.getString(R.string.field_event_background_lane_desc_enabled),
+                )
+            )
+            setOnClickListener(viewModel::toggleBackgroundLaneState)
+        }
+
+        fieldHumanReaction.apply {
+            setTitle(context.resources.getString(R.string.field_event_human_reaction_title))
+            setupDescriptions(
+                listOf(
+                    context.getString(R.string.field_event_human_reaction_desc_disabled),
+                    context.getString(R.string.field_event_human_reaction_desc_enabled),
+                )
+            )
+            setOnClickListener(viewModel::toggleHumanReactionState)
+        }
+
+        fieldRandomGroup.apply {
+            setTitle(context.resources.getString(R.string.field_random_group_title))
+            setOnClickListener {
+                debounceUserInteraction {
+                    context.showRandomGroupDialog(viewModel.getRandomGroup(), viewModel::setRandomGroup)
+                }
+            }
         }
 
         fieldTestEvent.apply {
@@ -243,6 +276,11 @@ class EventDialog(
                 launch { viewModel.conditionOperator.collect(::updateConditionOperator) }
                 launch { viewModel.eventEnabledOnStart.collect(::updateEnabledOnStart) }
                 launch { viewModel.keepDetecting.collect(::updateKeepDetecting) }
+                launch { viewModel.backgroundLane.collect(::updateBackgroundLane) }
+                launch { viewModel.humanReaction.collect(::updateHumanReaction) }
+                launch { viewModel.randomGroupDescription.collect(::updateRandomGroupDescription) }
+                launch { viewModel.isRandomGroupAvailable.collect(::updateRandomGroupVisibility) }
+                launch { viewModel.canRunInBackground.collect(::updateCanRunInBackground) }
                 launch { viewModel.isImageEvent.collect(::updateImageEventSpecificViewsVisibility) }
                 launch { viewModel.canTryEvent.collect(::updateTryFieldEnabledState) }
                 launch { viewModel.actionsDescriptions.collect(viewBinding.fieldActionsSelector::setItems) }
@@ -318,6 +356,47 @@ class EventDialog(
         viewBinding.fieldKeepDetecting.apply {
             setChecked(keepDetecting)
             setDescription(if (keepDetecting) 1 else 0)
+        }
+    }
+
+    private fun updateHumanReaction(humanReaction: Boolean) {
+        viewBinding.fieldHumanReaction.apply {
+            setChecked(humanReaction)
+            setDescription(if (humanReaction) 1 else 0)
+        }
+    }
+
+    private fun updateRandomGroupDescription(description: String) {
+        viewBinding.fieldRandomGroup.setDescription(description)
+    }
+
+    private fun updateBackgroundLane(backgroundLane: Boolean) {
+        viewBinding.fieldBackgroundLane.apply {
+            setChecked(backgroundLane)
+            setDescription(if (backgroundLane) 1 else 0)
+        }
+
+        // Running in background takes the Event out of the sequence, so the flag that
+        // only means something inside it is hidden rather than left there to be set.
+        viewBinding.fieldKeepDetecting.root.visibility = if (backgroundLane) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * Driven by one flow rather than by the two that already fight over `fieldKeepDetecting`.
+     *
+     * Two collectors setting the same visibility means the answer depends on which emitted last, and both of them
+     * emit on every edit.
+     */
+    private fun updateRandomGroupVisibility(isVisible: Boolean) {
+        viewBinding.fieldRandomGroup.root.visibility = if (isVisible) View.VISIBLE else View.GONE
+    }
+
+    private fun updateCanRunInBackground(canRunInBackground: Boolean) {
+        viewBinding.fieldBackgroundLane.apply {
+            root.alpha = if (canRunInBackground) 1f else ALPHA_DISABLED_ITEM
+            if (!canRunInBackground) {
+                setDescription(context.getString(R.string.field_event_background_lane_invalid_actions))
+            }
         }
     }
 

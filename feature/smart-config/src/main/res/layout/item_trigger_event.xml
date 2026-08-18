@@ -23,13 +23,28 @@
     android:layout_width="match_parent"
     android:layout_height="@dimen/item_height_big">
 
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/checkbox_selection"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/text_name"
+        android:clickable="false"
+        android:focusable="false"
+        android:duplicateParentState="true"
+        android:contentDescription="@string/content_desc_event_selection"
+        android:visibility="gone"
+        tools:visibility="visible"/>
+
     <TextView
         android:id="@+id/text_name"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/margin_vertical_small"
         android:layout_marginHorizontal="@dimen/margin_horizontal_default"
-        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintStart_toEndOf="@id/checkbox_selection"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         android:textSize="@dimen/text_size_list_item_text_big"
