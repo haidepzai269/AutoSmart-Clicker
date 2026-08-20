@@ -17,6 +17,7 @@
 
 plugins {
     alias(libs.plugins.buzbuz.androidLibrary)
+    alias(libs.plugins.buzbuz.androidUnitTest)
     alias(libs.plugins.buzbuz.flavour)
     alias(libs.plugins.buzbuz.hilt)
     alias(libs.plugins.buzbuz.protobuf)
@@ -30,4 +31,6 @@ dependencies {
     implementation(project(":core:common:base"))
     implementation(project(":core:smart:domain"))
     implementation(project(":core:smart:processing"))
+
+    testImplementation(libs.kotlinx.coroutines.test)
 }

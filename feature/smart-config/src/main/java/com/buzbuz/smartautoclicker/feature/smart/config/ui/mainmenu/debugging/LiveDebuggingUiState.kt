@@ -28,6 +28,10 @@ import androidx.annotation.DrawableRes
  * @param eventFulfilledCount the number of times the event has been fulfilled.
  * @param eventDuration the duration of the event. This accounts for detection time (if any) and actions completion.
  * @param actions the list of icons for the actions being executed.
+ * @param actionCoordinates the pixels the last gesture of this Event was aimed at, already formatted for display.
+ *                          Empty when this Event has not run a gesture yet, which is what hides the row.
+ * @param actionCoordinatesDescription the same thing in words, for a screen reader: the display form leans on an arrow
+ *                                     that is either skipped or read as punctuation.
  */
 data class LiveDebuggingUiState(
     val eventId: Long,
@@ -36,6 +40,8 @@ data class LiveDebuggingUiState(
     val eventFulfilledCount: String,
     val eventDuration: String,
     val actions: List<LiveDebuggingActionsItem>,
+    val actionCoordinates: String = "",
+    val actionCoordinatesDescription: String = "",
 )
 
 /** Icons for the actions of the event being executed.*/

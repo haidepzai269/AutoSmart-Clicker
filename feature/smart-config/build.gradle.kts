@@ -52,4 +52,6 @@ dependencies {
     implementation(project(":feature:revenue"))
     implementation(project(":feature:smart-debugging"))
     implementation(project(":feature:tutorial"))
+
+    testImplementation(libs.kotlinx.coroutines.test)
 }

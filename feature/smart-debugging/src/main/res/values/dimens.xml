@@ -21,4 +21,14 @@
     <dimen name="overlay_debug_text_width">150dp</dimen>
     <dimen name="dialog_debug_condition_icons_height">30dp</dimen>
     <dimen name="dialog_debug_condition_bitmap_size">100dp</dimen>
+
+    <!-- Markers drawn over the screen by DebugOverlayView.
+
+         The condition margin is in px because it is geometry: it grows a rect expressed in raw display coordinates,
+         and scaling it would move the borders off what they are marking. The stroke and the radius measure nothing on
+         screen; they are only how thick and how big the marks look, so they scale with density like any other visual
+         dimension. -->
+    <dimen name="debug_overlay_condition_margin">10px</dimen>
+    <dimen name="debug_overlay_stroke_width">3dp</dimen>
+    <dimen name="debug_overlay_gesture_marker_radius">14dp</dimen>
 </resources>

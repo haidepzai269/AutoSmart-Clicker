@@ -42,6 +42,7 @@ import com.buzbuz.smartautoclicker.core.processing.data.processor.ActionExecutor
 import com.buzbuz.smartautoclicker.core.processing.data.processor.ConditionsResults
 import com.buzbuz.smartautoclicker.core.processing.data.processor.state.ProcessingState
 import com.buzbuz.smartautoclicker.core.processing.utils.anyNotNull
+import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingListener
 import com.buzbuz.smartautoclicker.core.processing.domain.model.ProcessedConditionResult
 
 import kotlinx.coroutines.*
@@ -504,5 +505,110 @@ class ActionExecutorTests {
         )
 
         assertTrue(reporter.counts.value.isEmpty())
+    }
+
+    // ---- Injected coordinates reported to the live debugging listener ----
+
+    /**
+     * Records what the executor says it is about to press.
+     *
+     * A fake rather than a mock: the assertions are about the contents and the order of the points, which reads far
+     * worse through argument captors.
+     */
+    private class RecordingListener : SmartProcessingListener {
+        val reported: MutableList<Pair<Long, List<Point>>> = mutableListOf()
+
+        override fun onEventProcessingCompleted(
+            event: com.buzbuz.smartautoclicker.core.domain.model.event.Event,
+            fulfilled: Boolean,
+            results: List<ProcessedConditionResult>,
+        ) = Unit
+
+        override fun onActionExecuted(
+            event: com.buzbuz.smartautoclicker.core.domain.model.event.Event,
+            action: Action,
+            points: List<Point>,
+        ) {
+            reported.add(action.id.databaseId to points)
+        }
+    }
+
+    @Test
+    fun execute_click_reportsTheSinglePressedPixel() = runTest {
+        val listener = RecordingListener()
+        val executor = ActionExecutor(
+            mockAndroidExecutor, mockProcessingState, randomize = false, progressListener = listener,
+        )
+        val click = getNewDefaultClickUserPos(1)
+
+        executor.executeActions(getNewDefaultEvent(actions = listOf(click)), ConditionsResults())
+
+        assertEquals(1, listener.reported.size)
+        assertEquals(1L, listener.reported[0].first)
+        assertEquals(listOf(Point(TEST_X1, TEST_Y1)), listener.reported[0].second)
+    }
+
+    /** Order matters: the first point is where it pressed, the second where it let go, and swapping them is silent. */
+    @Test
+    fun execute_linearSwipe_reportsStartThenEnd() = runTest {
+        val listener = RecordingListener()
+        val executor = ActionExecutor(
+            mockAndroidExecutor, mockProcessingState, randomize = false, progressListener = listener,
+        )
+        val swipe = getNewDefaultSwipe(1)
+
+        executor.executeActions(getNewDefaultEvent(actions = listOf(swipe)), ConditionsResults())
+
+        assertEquals(1, listener.reported.size)
+        assertEquals(
+            listOf(Point(TEST_X1, TEST_Y1), Point(TEST_X2, TEST_Y2)),
+            listener.reported[0].second,
+        )
+    }
+
+    /** A zigzag draws seven vertices; the answer to "where did it press and let go" is still two points. */
+    @Test
+    fun execute_zigzagSwipe_reportsOnlyTheTwoEnds() = runTest {
+        val listener = RecordingListener()
+        val executor = ActionExecutor(
+            mockAndroidExecutor, mockProcessingState, randomize = false, progressListener = listener,
+        )
+        val swipe = getNewDefaultSwipe(1).copy(swipeType = Swipe.SwipeType.ZIGZAG)
+
+        executor.executeActions(getNewDefaultEvent(actions = listOf(swipe)), ConditionsResults())
+
+        assertEquals(2, listener.reported[0].second.size)
+        assertEquals(Point(TEST_X1, TEST_Y1), listener.reported[0].second.first())
+    }
+
+    /** The matrix row "Debugging off -- no callback, no allocation": the null listener is the whole mechanism. */
+    @Test
+    fun execute_withNoListener_reportsNothing() = runTest {
+        val listener = RecordingListener()
+        val executor = ActionExecutor(
+            mockAndroidExecutor, mockProcessingState, randomize = false, progressListener = null,
+        )
+
+        executor.executeActions(
+            getNewDefaultEvent(actions = listOf(getNewDefaultClickUserPos(1), getNewDefaultSwipe(2))),
+            ConditionsResults(),
+        )
+
+        assertTrue(listener.reported.isEmpty())
+    }
+
+    /** A click with no detection to aim at presses nothing, so it must not claim a pixel either. */
+    @Test
+    fun execute_clickOnMissingCondition_reportsNothing() = runTest {
+        val listener = RecordingListener()
+        val executor = ActionExecutor(
+            mockAndroidExecutor, mockProcessingState, randomize = false, progressListener = listener,
+        )
+        val click = getNewDefaultClickCondition(1, conditionId = 404L)
+        val event = getNewDefaultEvent(operator = AND, actions = listOf(click))
+
+        executor.executeActions(event, ConditionsResults())
+
+        assertTrue(listener.reported.isEmpty())
     }
 }

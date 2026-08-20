@@ -550,5 +550,9 @@
     <string name="content_desc_image_condition">The image to be detected</string>
     <string name="content_desc_open_event_list">Open the event list</string>
     <string name="content_desc_application_icon">The icon of the application to start.</string>
+    <!-- Live debugging: the coordinates row shows "(x, y)" and "(x, y) → (x, y)", whose arrow a screen reader either
+         skips or names as punctuation. These say the same thing in words. -->
+    <string name="content_desc_debug_action_press">Pressed at %1$d, %2$d</string>
+    <string name="content_desc_debug_action_swipe">Pressed at %1$d, %2$d, released at %3$d, %4$d</string>
 
 </resources>

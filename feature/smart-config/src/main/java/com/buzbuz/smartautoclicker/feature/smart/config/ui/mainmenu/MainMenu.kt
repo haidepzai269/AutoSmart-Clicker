@@ -434,6 +434,13 @@ class MainMenu(private val onStopClicked: () -> Unit) : OverlayMenu() {
                     debugConditionsView?.setResults(results)
                 }
             }
+            // Where the gestures actually pressed, which is not where the conditions were found as soon as a random
+            // zone, a click offset or the position jitter is in play.
+            launch {
+                debuggingViewModel.debugActionPoints.collect { points ->
+                    debugConditionsView?.addGesturePoints(points)
+                }
+            }
         }
     }
 

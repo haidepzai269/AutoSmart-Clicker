@@ -50,6 +50,9 @@ import kotlinx.coroutines.yield
  * @param androidExecutor execute the actions requiring an interaction with Android.
  * @param onStopRequested called when an end condition of the scenario have been reached or all events are disabled.
  * @param progressListener the object to notify for detection progress. Can be null if not required.
+ * @param generateLiveEvents true when the live debugging UI is up and wants per-gesture coordinates. A report-only run
+ *                           has a listener but no use for them, and collecting them anyway would cost a list per
+ *                           gesture for a callback that returns immediately.
  */
 internal class ScenarioProcessor(
     private val processingTag: String,
@@ -64,6 +67,7 @@ internal class ScenarioProcessor(
     degradationReporter: DegradationReporter? = null,
     private val onStopRequested: () -> Unit,
     private val progressListener: SmartProcessingListener?,
+    generateLiveEvents: Boolean = false,
 ) {
 
     /** Handle the processing state of the scenario. */
@@ -87,6 +91,8 @@ internal class ScenarioProcessor(
         randomize = randomize,
         unblockWorkaroundEnabled = unblockWorkaroundEnabled,
         degradationReporter = degradationReporter,
+        // Only the live UI consumes injected coordinates, so only it pays for them.
+        progressListener = progressListener?.takeIf { generateLiveEvents },
     )
 
     /**

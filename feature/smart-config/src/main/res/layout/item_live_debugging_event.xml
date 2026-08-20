@@ -81,6 +81,22 @@
 
     </LinearLayout>
 
+    <!-- Where the last gesture of this Event actually pressed, after zone sampling, condition offset and jitter.
+         Gone until one has run: an empty coordinate row reads as a gesture that failed. -->
+    <TextView
+        android:id="@+id/debug_action_coordinates"
+        style="@style/AppTheme.TextAppearance.DebugOverlayText.Small"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:visibility="gone"
+        android:drawablePadding="@dimen/margin_horizontal_mini"
+        app:drawableStartCompat="@drawable/ic_click"
+        app:drawableTint="@color/overlayMenuButtons"
+        tools:visibility="visible"
+        tools:text="(120, 340) → (480, 900)" />
+
     <View
         android:id="@+id/row_separator"
         android:layout_width="match_parent"

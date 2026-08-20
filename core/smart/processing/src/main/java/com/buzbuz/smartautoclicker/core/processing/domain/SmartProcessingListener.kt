@@ -16,6 +16,9 @@
  */
 package com.buzbuz.smartautoclicker.core.processing.domain
 
+import android.graphics.Point
+
+import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
@@ -65,6 +68,19 @@ interface SmartProcessingListener {
      * @param results the results for each Condition processed for the event?
      */
     fun onEventActionsExecuted(event: Event, results: List<ProcessedConditionResult>) = Unit
+
+    /**
+     * A gesture [Action] has been resolved to the pixels it will be injected at.
+     *
+     * These are the coordinates after every transformation the app applies -- zone sampling, condition offset and
+     * position jitter -- which is what the configuration screen cannot show and the reason this callback exists.
+     * Reported at enqueue time, alongside the resolved-target logs, not after the gesture comes back.
+     *
+     * @param event the event owning [action].
+     * @param action the Click or Swipe being injected.
+     * @param points the injected pixels: one for a Click, start and end for a Swipe.
+     */
+    fun onActionExecuted(event: Event, action: Action, points: List<Point>) = Unit
 
     /** The processing of the [Event] list on a new screen frame is complete. */
     fun onEventsProcessingCompleted(eventType: EventType) = Unit

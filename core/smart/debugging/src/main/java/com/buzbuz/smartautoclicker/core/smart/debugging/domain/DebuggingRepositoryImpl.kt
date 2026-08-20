@@ -20,6 +20,7 @@ import com.buzbuz.smartautoclicker.core.base.di.Dispatcher
 import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.IO
 import com.buzbuz.smartautoclicker.core.smart.debugging.data.DebugConfigurationLocalDataSource
 import com.buzbuz.smartautoclicker.core.smart.debugging.data.DebugReportLocalDataSource
+import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveActionExecution
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveEventOccurrence
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.report.DebugReportEventOccurrence
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.report.DebugReportOverview
@@ -58,6 +59,12 @@ internal class DebuggingRepositoryImpl @Inject constructor(
 
     override val recentEventsFulfilled: Flow<List<DebugLiveEventOccurrence>> =
         debugEngine.recentEventsFulfilled
+
+    override val actionExecutions: Flow<DebugLiveActionExecution> =
+        debugEngine.actionExecutions
+
+    override val lastActionPerEvent: Flow<Map<Long, DebugLiveActionExecution>> =
+        debugEngine.lastActionPerEvent
 
     override val isDebugReportAvailable: StateFlow<Boolean> =
         debugReportDataSource.isReportAvailable

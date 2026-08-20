@@ -244,6 +244,7 @@ class DetectorEngine @Inject constructor(
                 degradationReporter = degradationReporter,
                 onStopRequested = { stopDetection() },
                 progressListener  = if (liveDebugging || generateReport) debuggingListener else null,
+                generateLiveEvents = liveDebugging,
             )
             scenarioProcessor?.onScenarioStart(context)
 

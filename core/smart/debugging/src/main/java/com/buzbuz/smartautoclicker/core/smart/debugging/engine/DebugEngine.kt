@@ -16,10 +16,12 @@
  */
 package com.buzbuz.smartautoclicker.core.smart.debugging.engine
 
+import android.graphics.Point
 import android.graphics.Rect
 
 import com.buzbuz.smartautoclicker.core.base.di.Dispatcher
 import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.IO
+import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
@@ -29,6 +31,7 @@ import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingListene
 import com.buzbuz.smartautoclicker.core.processing.domain.model.ProcessedConditionResult
 import com.buzbuz.smartautoclicker.core.smart.debugging.data.DebugConfigurationLocalDataSource
 import com.buzbuz.smartautoclicker.core.smart.debugging.data.DebugReportLocalDataSource
+import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveActionExecution
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveEventConditionResult
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveEventOccurrence
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.report.DebugReportConditionResult
@@ -44,7 +47,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -95,6 +101,38 @@ internal class DebugEngine @Inject constructor(
         MutableStateFlow(emptyList())
     val recentEventsFulfilled: StateFlow<List<DebugLiveEventOccurrence>> = _recentEventsFulfilled
 
+    /**
+     * Every gesture enqueued for injection, in order, each delivered exactly once.
+     *
+     * Where a condition was *found* is already shown; this is the pixel the action was aimed at, which is a different
+     * one as soon as a random zone, a click offset or the position jitter is involved.
+     *
+     * A SharedFlow rather than a StateFlow, and the difference matters twice. A multi-track Event enqueues several
+     * gestures inside one frame, and a conflating flow would collapse them into whichever landed last. And a state
+     * holder replays its current value to every new subscriber, so the UI re-subscribing -- which it does on every
+     * lifecycle STARTED -- would repaint a marker for a press that happened minutes ago.
+     */
+    private val _actionExecutions: MutableSharedFlow<DebugLiveActionExecution> = MutableSharedFlow(
+        replay = 0,
+        extraBufferCapacity = ACTION_EXECUTION_BUFFER,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val actionExecutions: SharedFlow<DebugLiveActionExecution> = _actionExecutions
+
+    /**
+     * The most recent gesture of each Event, which is what the panel rows read.
+     *
+     * Kept per Event rather than globally: with two Events taking turns, a single "last execution" would make each
+     * row's coordinates line appear and disappear at gesture rate, and rows changing height inside a fixed panel is
+     * harder to read than no coordinates at all.
+     */
+    private val _lastActionPerEvent: MutableStateFlow<Map<Long, DebugLiveActionExecution>> =
+        MutableStateFlow(emptyMap())
+    val lastActionPerEvent: StateFlow<Map<Long, DebugLiveActionExecution>> = _lastActionPerEvent
+
+    /** Only ever read and written on [coroutineScopeIo], which is single threaded. */
+    private var actionExecutionCount: Long = 0L
+
 
     override fun onSessionStarted(
         scenario: Scenario,
@@ -105,6 +143,9 @@ internal class DebugEngine @Inject constructor(
         coroutineScopeIo.launch {
             isReportEnabled = debugConfigurationLocalDataSource.isDebugReportEnabled()
             shouldGenerateLiveEvents = generateLiveEvents
+            // Not only on session end: a session that was killed without one -- a crash, a service torn down -- would
+            // otherwise open showing the previous run's coordinates as if they had just happened.
+            resetActionExecutions()
             _isDebuggingSession.value = true
 
             if (shouldWriteReport) {
@@ -161,6 +202,12 @@ internal class DebugEngine @Inject constructor(
         }
     }
 
+    /** Only ever called on [coroutineScopeIo]. Nothing to clear on [_actionExecutions]: it replays nothing. */
+    private fun resetActionExecutions() {
+        _lastActionPerEvent.value = emptyMap()
+        actionExecutionCount = 0L
+    }
+
     /** Keep [occurrence] at the head of the recent list, replacing any earlier entry for the same Event. */
     private fun recordFulfilled(occurrence: DebugLiveEventOccurrence) {
         _recentEventsFulfilled.update { current ->
@@ -188,6 +235,23 @@ internal class DebugEngine @Inject constructor(
                 is TriggerEvent ->
                     writeTriggerEventToReport(event, results as List<ProcessedConditionResult.Trigger>)
             }
+        }
+    }
+
+    override fun onActionExecuted(event: Event, action: Action, points: List<Point>) {
+        coroutineScopeIo.launch {
+            if (!shouldGenerateLiveEvents) return@launch
+
+            actionExecutionCount++
+            val execution = DebugLiveActionExecution(
+                executionId = actionExecutionCount,
+                eventId = event.id.databaseId,
+                actionId = action.id.databaseId,
+                points = points,
+            )
+
+            _actionExecutions.emit(execution)
+            _lastActionPerEvent.update { current -> current + (execution.eventId to execution) }
         }
     }
 
@@ -266,6 +330,7 @@ internal class DebugEngine @Inject constructor(
             imgConditionOccurrenceRecorder.reset()
             _lastEventProcessed.value = null
             _recentEventsFulfilled.value = emptyList()
+            resetActionExecutions()
             _isDebuggingSession.value = false
             isReportEnabled = false
             shouldGenerateLiveEvents= false
@@ -357,4 +422,12 @@ private fun ProcessedConditionResult.Image.getDetectionArea(): Rect? {
  * the screen, and what just fired.
  */
 private const val MAX_RECENT_EVENTS = 2
+
+/**
+ * Gestures buffered for a UI that is momentarily behind.
+ *
+ * Small, and dropping the oldest when it fills: markers describe what is happening right now, so a backlog delivered
+ * late would paint presses that are already over. Sized for the burst a multi-track Event produces in one frame.
+ */
+private const val ACTION_EXECUTION_BUFFER = 16
 

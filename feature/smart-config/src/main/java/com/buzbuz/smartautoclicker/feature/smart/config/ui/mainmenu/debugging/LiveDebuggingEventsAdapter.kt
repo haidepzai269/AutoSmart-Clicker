@@ -74,6 +74,14 @@ class LiveEventViewHolder(
             debugEventFulfilledCount.text = item.eventFulfilledCount
             debugEventConditionComputeTime.text = item.eventDuration
 
+            // Hidden rather than blank until this Event injects a gesture: an empty coordinates line reads as a
+            // gesture that ran and landed nowhere.
+            debugActionCoordinates.apply {
+                text = item.actionCoordinates
+                contentDescription = item.actionCoordinatesDescription
+                visibility = if (item.actionCoordinates.isEmpty()) View.GONE else View.VISIBLE
+            }
+
             // The panel already ends where the last row does, so a rule under it
             // would read as a row that failed to load.
             rowSeparator.visibility = if (isLast) View.GONE else View.VISIBLE

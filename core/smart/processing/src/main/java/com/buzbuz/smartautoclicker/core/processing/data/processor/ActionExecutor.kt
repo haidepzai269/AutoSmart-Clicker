@@ -29,6 +29,7 @@ import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
 import com.buzbuz.smartautoclicker.core.common.actions.degradation.DegradationKind
 import com.buzbuz.smartautoclicker.core.common.actions.degradation.DegradationReporter
 import com.buzbuz.smartautoclicker.core.base.extensions.nextIntInOffset
+import com.buzbuz.smartautoclicker.core.common.actions.gesture.GesturePointSink
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.bounce
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.curve
 import com.buzbuz.smartautoclicker.core.common.actions.gesture.line
@@ -42,6 +43,7 @@ import com.buzbuz.smartautoclicker.core.common.actions.text.replaceCounterRefere
 import com.buzbuz.smartautoclicker.core.common.actions.utils.getPauseDurationMs
 import com.buzbuz.smartautoclicker.core.domain.model.CounterOperationValue
 import com.buzbuz.smartautoclicker.core.domain.model.OR
+import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.GestureMode
@@ -57,6 +59,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.intent.putDomainExtr
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
 import com.buzbuz.smartautoclicker.core.processing.data.processor.state.ProcessingState
+import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingListener
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -73,6 +76,9 @@ import kotlin.random.asKotlinRandom
  * @param androidExecutor the executor for the actions requiring an interaction with Android.
  * @param processingState the state of the current processing (counters, enabled events...).
  * @param randomize true to randomize the actions values a bit (positions, timers...), false to be precise.
+ * @param progressListener notified of the pixels each gesture is enqueued for injection at. Null unless the live
+ *                         debugging UI is up, which is what keeps the reporting free: no sink is allocated and no
+ *                         coordinates are collected. A report-only run passes null here even though it has a listener.
  */
 internal class ActionExecutor(
     private val androidExecutor: AndroidActionExecutor,
@@ -80,6 +86,7 @@ internal class ActionExecutor(
     randomize: Boolean,
     unblockWorkaroundEnabled: Boolean = false,
     private val degradationReporter: DegradationReporter? = null,
+    private val progressListener: SmartProcessingListener? = null,
 ) {
 
     init { androidExecutor.resetState() }
@@ -178,6 +185,8 @@ internal class ActionExecutor(
         results: ConditionsResults?,
         gestureBatchBuilder: ParallelGestureBatchBuilder,
     ) {
+        val pointSink = newPointSink()
+
         val clickPath = when (click.positionType) {
             Click.PositionType.USER_SELECTED -> {
                 val zone = click.clickZone
@@ -187,12 +196,14 @@ internal class ActionExecutor(
                     click.position
                 }
                 logResolvedTarget("Click", click.name, click.trackIndex, zone, pos)
-                pos?.let { position -> Path().apply { moveTo(position, null) } }
+                pos?.let { position -> Path().apply { moveTo(position, null, pointSink) } }
             }
 
             Click.PositionType.ON_DETECTED_CONDITION ->
-                getOnConditionClickPath(event, click, results)
+                getOnConditionClickPath(event, click, results, pointSink)
         } ?: return
+
+        reportInjectedPoints(event, click, pointSink)
 
         val pressDurationMs = click.pressDuration ?: fallbackDurationFor(click.name, click.gestureMode)
         while (!gestureBatchBuilder.addGesture(click.trackIndex, clickPath, pressDurationMs)) {
@@ -256,7 +267,38 @@ internal class ActionExecutor(
     suspend fun releaseHold(slot: Int): Boolean =
         androidExecutor.holdRelease(slot)
 
-    private fun getOnConditionClickPath(event: Event, click: Click, results: ConditionsResults?): Path? {
+    /**
+     * A sink to collect the pixels into, or null when nobody is watching.
+     *
+     * The null is the point: without the live UI up this allocates nothing and every helper down the path skips the
+     * recording entirely.
+     */
+    private fun newPointSink(): GesturePointSink? =
+        if (progressListener != null) mutableListOf() else null
+
+    /**
+     * Hand the collected pixels to the listener, keeping only the two that describe the gesture.
+     *
+     * A zigzag records seven points and a bounce three, but what is being answered is "where did it press" and, for a
+     * swipe, "where did it let go" -- the vertices in between are the shape of the stroke, not its target.
+     */
+    private fun reportInjectedPoints(event: Event, action: Action, sink: GesturePointSink?) {
+        val listener = progressListener ?: return
+        if (sink.isNullOrEmpty()) return
+
+        listener.onActionExecuted(
+            event = event,
+            action = action,
+            points = if (sink.size <= 2) sink.toList() else listOf(sink.first(), sink.last()),
+        )
+    }
+
+    private fun getOnConditionClickPath(
+        event: Event,
+        click: Click,
+        results: ConditionsResults?,
+        pointSink: GesturePointSink?,
+    ): Path? {
         if (event !is ImageEvent) return null
 
         val result = getOnConditionResult(event, click, results)
@@ -284,6 +326,7 @@ internal class ActionExecutor(
                     (result.position?.y ?: 0) + actualOffsetY,
                 ),
                 random = random,
+                sink = pointSink,
             )
         }
     }
@@ -353,14 +396,17 @@ internal class ActionExecutor(
         val hasZone = swipe.fromZone != null || swipe.toZone != null
         val pathRandom = if (hasZone) null else random
 
+        val pointSink = newPointSink()
         val swipePath = Path().apply {
             when (swipe.swipeType) {
-                Swipe.SwipeType.LINEAR -> line(resolvedFrom, resolvedTo, pathRandom)
-                Swipe.SwipeType.CURVE  -> curve(resolvedFrom, resolvedTo, pathRandom)
-                Swipe.SwipeType.ZIGZAG -> zigzag(resolvedFrom, resolvedTo, pathRandom)
-                Swipe.SwipeType.BOUNCE -> bounce(resolvedFrom, resolvedTo, pathRandom)
+                Swipe.SwipeType.LINEAR -> line(resolvedFrom, resolvedTo, pathRandom, pointSink)
+                Swipe.SwipeType.CURVE  -> curve(resolvedFrom, resolvedTo, pathRandom, pointSink)
+                Swipe.SwipeType.ZIGZAG -> zigzag(resolvedFrom, resolvedTo, pathRandom, pointSink)
+                Swipe.SwipeType.BOUNCE -> bounce(resolvedFrom, resolvedTo, pathRandom, pointSink)
             }
         }
+
+        reportInjectedPoints(event, swipe, pointSink)
 
         val swipeDurationMs = swipe.swipeDuration ?: fallbackDurationFor(swipe.name, swipe.gestureMode)
         while (!gestureBatchBuilder.addGesture(swipe.trackIndex, swipePath, swipeDurationMs)) {

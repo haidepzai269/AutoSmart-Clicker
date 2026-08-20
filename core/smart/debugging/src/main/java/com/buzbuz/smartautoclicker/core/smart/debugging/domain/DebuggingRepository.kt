@@ -16,6 +16,7 @@
  */
 package com.buzbuz.smartautoclicker.core.smart.debugging.domain
 
+import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveActionExecution
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveEventOccurrence
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.report.DebugReportEventOccurrence
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.report.DebugReportOverview
@@ -33,6 +34,17 @@ interface DebuggingRepository {
 
     /** The Events that matched most recently, newest first, one entry per Event. */
     val recentEventsFulfilled: Flow<List<DebugLiveEventOccurrence>>
+
+    /**
+     * Every gesture enqueued for injection, in order, each delivered once and never replayed.
+     *
+     * These are the pixels handed to the injection path, not a confirmation that the press reached the screen: a
+     * gesture the device then drops is still reported here.
+     */
+    val actionExecutions: Flow<DebugLiveActionExecution>
+
+    /** The most recent gesture of each Event, keyed by Event id, for anything that displays one row per Event. */
+    val lastActionPerEvent: Flow<Map<Long, DebugLiveActionExecution>>
 
     /** Tells if a debug report is available. */
     val isDebugReportAvailable: StateFlow<Boolean>
