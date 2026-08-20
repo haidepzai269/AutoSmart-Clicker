@@ -52,6 +52,12 @@ internal class SettingsRepositoryImpl @Inject constructor(
 
     private val coroutineScope: CoroutineScope = CoroutineScope(ioDispatcher + SupervisorJob())
 
+    init {
+        // Drawn as early as anything in the app can draw it, so the first scenario of a fresh install already runs with
+        // this installation's own randomization rather than the one every other copy shares.
+        coroutineScope.launch { dataSource.ensureInstallSeed() }
+    }
+
     private val _isLegacyActionUiEnabledFlow: StateFlow<Boolean> = dataSource.isLegacyActionUiEnabled()
         .stateIn(coroutineScope, SharingStarted.Eagerly, false)
     override val isLegacyActionUiEnabledFlow: Flow<Boolean> = _isLegacyActionUiEnabledFlow
@@ -95,6 +101,11 @@ internal class SettingsRepositoryImpl @Inject constructor(
     private val _isAccessibilityFreeModeEnabledFlow: StateFlow<Boolean> = dataSource.isAccessibilityFreeModeEnabled()
         .stateIn(coroutineScope, SharingStarted.Eagerly, false)
     override val isAccessibilityFreeModeEnabledFlow: Flow<Boolean> = _isAccessibilityFreeModeEnabledFlow
+
+    // Drawn here rather than on first use: it has to exist before anything reads it, and the read is synchronous.
+    private val _installSeedFlow: StateFlow<Long> = dataSource.installSeed()
+        .stateIn(coroutineScope, SharingStarted.Eagerly, 0L)
+    override val installSeedFlow: Flow<Long> = _installSeedFlow
 
     private val _isDegradationWarningDismissedFlow: StateFlow<Boolean> = dataSource.isDegradationWarningDismissed()
         .stateIn(coroutineScope, SharingStarted.Eagerly, false)
@@ -181,6 +192,9 @@ internal class SettingsRepositoryImpl @Inject constructor(
 
     override fun isAccessibilityFreeModeEnabled(): Boolean =
         _isAccessibilityFreeModeEnabledFlow.value
+
+    override fun installSeed(): Long =
+        _installSeedFlow.value
 
     override fun toggleAccessibilityFreeMode() {
         coroutineScope.launch {

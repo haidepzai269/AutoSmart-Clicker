@@ -80,6 +80,16 @@ interface SettingsRepository {
     fun isAccessibilityFreeModeEnabled(): Boolean
     fun toggleAccessibilityFreeMode()
 
+    /**
+     * A number drawn once for this installation, giving this copy its own randomization shape.
+     *
+     * Two people running the same scenario file otherwise randomize identically -- different rolls, the same
+     * distribution -- and resembling each other is the thing cross-account bot detection looks for. 0 means it has not
+     * been drawn yet and must be read as "use the configured randomization unchanged".
+     */
+    val installSeedFlow: Flow<Long>
+    fun installSeed(): Long
+
     /** Whether the user asked not to be warned again that a scenario will run degraded. */
     fun isDegradationWarningDismissed(): Boolean
     fun setDegradationWarningDismissed()

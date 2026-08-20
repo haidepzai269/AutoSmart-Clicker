@@ -273,8 +273,11 @@ class MainMenuModel @Inject constructor(
     /**
      * Actions that only the root injection path can carry out.
      *
-     * Only hold: it is the one mode with no accessibility equivalent, because a GestureDescription
-     * always carries its own release. Spam runs on either path, just less precisely.
+     * Only hold, and not because the accessibility API cannot hold a contact -- on Android 8 and up
+     * StrokeDescription.willContinue with continueStroke does exactly that. It is that dispatching
+     * any gesture there cancels every gesture in progress, so a held contact cannot coexist with the
+     * taps the rest of the scenario keeps making, which is the entire point of holding one. Spam
+     * runs on either path, just less precisely.
      */
     private suspend fun countRootRequiringActions(scenarioId: Long): Int {
         val events: List<Event> =

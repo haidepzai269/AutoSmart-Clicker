@@ -195,10 +195,13 @@ internal class AndroidActionExecutorImpl @Inject constructor(
      *
      * The wait is the point. [isRootBackendReady] only ever *triggers* the startup and answers straight away, because
      * that startup goes through su and can sit on a manager dialog for as long as the user takes to answer it. Every
-     * other caller has an accessibility fallback and is right to take that answer at face value; a hold has none, and
-     * a lane that asked half a second too early was told "no slots" and quietly spent the whole run repeating its
+     * other caller has an accessibility fallback and is right to take that answer at face value; a hold has none built,
+     * and a lane that asked half a second too early was told "no slots" and quietly spent the whole run repeating its
      * gesture instead of holding it. Waiting on the resulting state is a different thing from waiting on su: it is a
      * flow, so it is cancellable, and stopping the scenario ends it at once.
+     *
+     * "None built" rather than "none possible": see [holdStart]. The accessibility API can hold a contact; this app
+     * simply does not use it that way.
      */
     override suspend fun holdSlots(): IntRange {
         val host = hostService ?: return IntRange.EMPTY
@@ -226,10 +229,22 @@ internal class AndroidActionExecutorImpl @Inject constructor(
     override suspend fun holdStart(slot: Int, x: Int, y: Int): Boolean {
         val host = hostService ?: return false
 
-        // No accessibility fallback on purpose: a GestureDescription always carries
-        // its own release, so the closest thing available there is a long press that
-        // ends on its own. Reporting the failure lets the caller pick something else
-        // rather than quietly getting a gesture that means something different.
+        /*
+         * No accessibility fallback, and the reason is narrower than "a gesture always releases".
+         *
+         * Holding a contact is expressible there: on Android 8 and up StrokeDescription.willContinue
+         * with continueStroke chains strokes so the contact never lifts. What cannot be expressed is
+         * holding one *while anything else presses the screen*, which is the only reason a hold
+         * exists here -- a background lane keeps a contact down and the detection loop goes on
+         * tapping. See the note on [dispatchGesture]: dispatching cancels every gesture in progress,
+         * from this service, another service, or the user. The lane's contact would be released by
+         * the next tap, silently, and the hold would look like a tap that lasted until the following
+         * one.
+         *
+         * So the accessibility path can hold, or it can tap, and never both at once. Refusing and
+         * reporting lets the caller pick something else rather than quietly getting a gesture that
+         * means something different.
+         */
         val held = isRootBackendReady(host) && rootInputBackend.holdStart(slot, x, y)
         if (!held) degradationReporter.report(DegradationKind.HOLD_UNAVAILABLE, "slot=$slot")
 
@@ -275,8 +290,8 @@ internal class AndroidActionExecutorImpl @Inject constructor(
          * Left at READY the state then describes nothing that exists -- not ready
          * enough to be used, not reset enough to be started again -- and both branches
          * below decline it. Every later gesture degrades to accessibility and nothing
-         * ever brings the backend back, which is worse for the actions that have no
-         * accessibility equivalent at all: a hold has none, so it simply stops
+         * ever brings the backend back, which is worse for the actions with no
+         * accessibility path built here: a hold has none, so it simply stops
          * happening.
          */
         if (_rootBackendState.value == RootBackendState.READY && !rootInputBackend.isReady) {

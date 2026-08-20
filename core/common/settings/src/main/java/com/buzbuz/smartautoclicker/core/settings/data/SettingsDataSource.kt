@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.map
 
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.random.Random
 
 
 @Singleton
@@ -61,6 +62,8 @@ internal class SettingsDataSource @Inject constructor(
             booleanPreferencesKey("rootLastKnownAvailable")
         val KEY_ACCESSIBILITY_FREE: Preferences.Key<Boolean> =
             booleanPreferencesKey("accessibilityFreeMode")
+        val KEY_INSTALL_SEED: Preferences.Key<Long> =
+            longPreferencesKey("installSeed")
         val KEY_DEGRADATION_WARNING_DISMISSED: Preferences.Key<Boolean> =
             booleanPreferencesKey("degradationWarningDismissed")
         val KEY_AUTO_STOP_DURATION_MS: Preferences.Key<Long> =
@@ -158,6 +161,29 @@ internal class SettingsDataSource @Inject constructor(
     internal suspend fun toggleAccessibilityFreeMode() =
         dataStore.edit { preferences ->
             preferences[KEY_ACCESSIBILITY_FREE] = !(preferences[KEY_ACCESSIBILITY_FREE] ?: false)
+        }
+
+    /**
+     * A number drawn once per installation and never again, used to give this copy of the app its own randomization.
+     *
+     * Everything the app randomizes is drawn from the same published constants, so two people running the same
+     * scenario file produce the same *distribution* of positions and delays -- different rolls, identical shape. The
+     * research on detecting bots by cross-account similarity keys on exactly that: bots resemble each other because
+     * they share a program. This seed is what stops the shared scenario file from being a shared fingerprint.
+     *
+     * 0 means "not drawn yet", and callers must read it as "randomize exactly as configured", never as a seed value.
+     */
+    internal fun installSeed(): Flow<Long> =
+        dataStore.data.map { preferences -> preferences[KEY_INSTALL_SEED] ?: 0L }
+
+    /** Draw the seed if this installation has never had one. Does nothing on every later call. */
+    internal suspend fun ensureInstallSeed() =
+        dataStore.edit { preferences ->
+            if (preferences[KEY_INSTALL_SEED] == null || preferences[KEY_INSTALL_SEED] == 0L) {
+                // Nanoseconds rather than milliseconds: two instances of the same emulator image, started together by
+                // the same script, can share a millisecond.
+                preferences[KEY_INSTALL_SEED] = Random(System.nanoTime()).nextLong()
+            }
         }
 
     /** Whether the user asked not to be told again that a scenario will run degraded. */

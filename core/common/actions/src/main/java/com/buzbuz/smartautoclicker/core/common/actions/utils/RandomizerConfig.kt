@@ -49,8 +49,14 @@ internal const val RANDOMIZATION_DURATION_MIN_OFFSET_MS = 5L
 /** Ceiling of [randomizationDurationOffsetMs], so a pause counted in tens of seconds stays the pause that was asked for. */
 internal const val RANDOMIZATION_DURATION_MAX_OFFSET_MS = 2_000L
 
-/** Jitter to draw the actual value of [durationMs] within, in milliseconds. */
+/**
+ * Jitter to draw the actual value of [durationMs] within, in milliseconds.
+ *
+ * Scaled by [InstallProfile], so this installation's delays do not share a distribution with every other copy running
+ * the same scenario. The scale applies before the floor and ceiling, which stay fixed: they bound what the action still
+ * means, and no installation gets to widen that.
+ */
 internal fun randomizationDurationOffsetMs(durationMs: Long): Long =
-    (durationMs.absoluteValue * RANDOMIZATION_DURATION_RATIO)
+    (durationMs.absoluteValue * RANDOMIZATION_DURATION_RATIO * InstallProfile.durationScale)
         .roundToLong()
         .coerceIn(RANDOMIZATION_DURATION_MIN_OFFSET_MS, RANDOMIZATION_DURATION_MAX_OFFSET_MS)

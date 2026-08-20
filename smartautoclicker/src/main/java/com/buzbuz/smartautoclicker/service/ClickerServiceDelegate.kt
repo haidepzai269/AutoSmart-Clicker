@@ -30,6 +30,7 @@ import com.buzbuz.smartautoclicker.core.base.extensions.startForegroundMediaProj
 import com.buzbuz.smartautoclicker.core.base.notifications.NotificationIds
 import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
 import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
+import com.buzbuz.smartautoclicker.core.common.actions.utils.InstallProfile
 import com.buzbuz.smartautoclicker.core.common.overlays.manager.OverlayManager
 import com.buzbuz.smartautoclicker.core.common.quality.domain.QualityMetricsMonitor
 import com.buzbuz.smartautoclicker.core.common.quality.domain.QualityRepository
@@ -102,6 +103,11 @@ class ClickerServiceDelegate @Inject constructor(
          * without one has to use the ordinary application overlay or its very first addView throws.
          */
         OverlayManager.setUsesAccessibilityWindows(accessibilityService != null)
+
+        // Before any action can be built: the randomization every installation shares is the same in every copy of the
+        // app, so two people running the same scenario file would otherwise produce the same distribution of positions
+        // and delays. Resembling each other is what cross-account bot detection looks for.
+        InstallProfile.applySeed(settingsRepository.installSeed())
 
         if (reportsAccessibilityQuality) qualityMetricsMonitor.onServiceConnected()
         actionExecutor.init(service, accessibilityService)

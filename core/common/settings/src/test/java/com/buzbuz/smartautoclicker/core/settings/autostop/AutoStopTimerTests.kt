@@ -300,6 +300,9 @@ private class FakeSettingsRepository(private val autoStopDuration: Long) : Setti
     override fun isAccessibilityFreeModeEnabled(): Boolean = false
     override fun toggleAccessibilityFreeMode() = Unit
 
+    override val installSeedFlow: Flow<Long> = MutableStateFlow(0L)
+    override fun installSeed(): Long = 0L
+
     override fun isDegradationWarningDismissed(): Boolean = false
     override fun setDegradationWarningDismissed() = Unit
 }
